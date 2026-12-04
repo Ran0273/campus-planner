@@ -1,26 +1,24 @@
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider as NavigationThemeProvider,
-  Stack,
-  type Theme,
-} from 'expo-router';
+import { ThemeProvider as NavigationThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { TasksProvider } from '../src/context/TasksContext';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import { createNavigationTheme } from '../src/theme/navigationTheme';
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <TasksProvider>
-            <RootNavigator />
-          </TasksProvider>
+          <AuthProvider>
+            <TasksProvider>
+              <RootNavigator />
+            </TasksProvider>
+          </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -28,9 +26,10 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { mode, colors, isLoading } = useTheme();
+  const { mode, colors, isLoading: isThemeLoading } = useTheme();
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
-  if (isLoading) {
+  if (isThemeLoading || isAuthLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" />
@@ -38,35 +37,16 @@ function RootNavigator() {
     );
   }
 
-  const baseNavigationTheme = mode === 'dark' ? DarkTheme : DefaultTheme;
-  const navigationTheme: Theme = {
-    ...baseNavigationTheme,
-    colors: {
-      ...baseNavigationTheme.colors,
-      primary: colors.primary,
-      background: colors.background,
-      card: colors.card,
-      text: colors.text,
-      border: colors.border,
-    },
-  };
-
   return (
-    <NavigationThemeProvider value={navigationTheme}>
+    <NavigationThemeProvider value={createNavigationTheme(mode, colors)}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.card },
-          headerTintColor: colors.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: 'Campus Planner' }} />
-        <Stack.Screen name="task/new" options={{ title: 'Новая задача' }} />
-        <Stack.Screen name="task/[id]" options={{ title: 'Задача' }} />
-        <Stack.Screen name="task/edit/[id]" options={{ title: 'Редактирование' }} />
-        <Stack.Screen name="settings" options={{ title: 'Настройки' }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Protected guard={isAuthenticated} redirectTo="/login">
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!isAuthenticated} redirectTo="/">
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
       </Stack>
     </NavigationThemeProvider>
   );

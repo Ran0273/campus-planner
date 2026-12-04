@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import AppText from '../src/components/ui/AppText';
-import Card from '../src/components/ui/Card';
-import Screen from '../src/components/ui/Screen';
-import { useTheme } from '../src/context/ThemeContext';
-import { ThemeMode } from '../src/theme/colors';
-import { spacing } from '../src/theme/spacing';
+import AccountSection from '../../src/components/settings/AccountSection';
+import AppText from '../../src/components/ui/AppText';
+import Card from '../../src/components/ui/Card';
+import Screen from '../../src/components/ui/Screen';
+import { useTheme } from '../../src/context/ThemeContext';
+import { ThemeMode } from '../../src/theme/colors';
+import { spacing } from '../../src/theme/spacing';
 
 const THEME_OPTIONS: { value: ThemeMode; label: string; description: string }[] = [
   { value: 'light', label: 'Светлая', description: 'Светлый фон и тёмный текст' },
@@ -18,6 +19,11 @@ export default function SettingsScreen() {
 
   return (
     <Screen scroll>
+      <AppText variant="label" tone="secondary">
+        АККАУНТ
+      </AppText>
+      <AccountSection />
+
       <AppText variant="label" tone="secondary">
         ТЕМА ОФОРМЛЕНИЯ
       </AppText>

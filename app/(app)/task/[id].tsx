@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import TaskDetailsCard from '../../src/components/task/TaskDetailsCard';
-import TaskNotFound from '../../src/components/task/TaskNotFound';
-import AppButton from '../../src/components/ui/AppButton';
-import Screen from '../../src/components/ui/Screen';
-import { useTasks } from '../../src/hooks/useTasks';
-import { routes } from '../../src/navigation/routes';
-import { confirmAction } from '../../src/services/dialogs';
-import { TaskRouteParams } from '../../src/types/navigation';
+import TaskDetailsCard from '../../../src/components/task/TaskDetailsCard';
+import TaskNotFound from '../../../src/components/task/TaskNotFound';
+import AppButton from '../../../src/components/ui/AppButton';
+import Screen from '../../../src/components/ui/Screen';
+import { useTasks } from '../../../src/hooks/useTasks';
+import { routes } from '../../../src/navigation/routes';
+import { confirmAction } from '../../../src/services/dialogs';
+import { TaskRouteParams } from '../../../src/types/navigation';
 
 export default function TaskDetailsScreen() {
   const { id } = useLocalSearchParams<TaskRouteParams>();
