@@ -1,51 +1,60 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { createContext, ReactNode, useState } from 'react';
 
 import { INITIAL_TASKS } from '../data/initialTasks';
-import { Task, TaskFormValues } from '../types/task';
+import { CreateTaskInput, Task, UpdateTaskInput } from '../types/task';
+import { createTaskId, getNextStatus } from '../utils/task';
 
-interface TasksContextValue {
+export interface TasksContextValue {
   tasks: Task[];
-  addTask: (values: TaskFormValues) => void;
-  updateTask: (id: string, values: TaskFormValues) => void;
-  toggleTask: (id: string) => void;
-  deleteTask: (id: string) => void;
+  createTask: (input: CreateTaskInput) => Task;
+  updateTask: (id: string, input: UpdateTaskInput) => void;
+  removeTask: (id: string) => void;
+  toggleTaskStatus: (id: string) => void;
+  getTaskById: (id: string) => Task | undefined;
 }
 
-const TasksContext = createContext<TasksContextValue | null>(null);
+export const TasksContext = createContext<TasksContextValue | null>(null);
 
 export function TasksProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
 
-  function addTask(values: TaskFormValues) {
-    const newTask: Task = { id: String(Date.now()), ...values, isCompleted: false };
-    setTasks((prev) => [newTask, ...prev]);
+  function createTask(input: CreateTaskInput): Task {
+    const task: Task = {
+      ...input,
+      id: createTaskId(),
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+    setTasks((prev) => [task, ...prev]);
+    return task;
   }
 
-  function updateTask(id: string, values: TaskFormValues) {
-    setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, ...values } : task)));
+  function updateTask(id: string, input: UpdateTaskInput) {
+    setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, ...input } : task)));
   }
 
-  function toggleTask(id: string) {
-    setTasks((prev) =>
-      prev.map((task) => (task.id === id ? { ...task, isCompleted: !task.isCompleted } : task)),
-    );
-  }
-
-  function deleteTask(id: string) {
+  function removeTask(id: string) {
     setTasks((prev) => prev.filter((task) => task.id !== id));
   }
 
-  return (
-    <TasksContext.Provider value={{ tasks, addTask, updateTask, toggleTask, deleteTask }}>
-      {children}
-    </TasksContext.Provider>
-  );
-}
-
-export function useTasksContext(): TasksContextValue {
-  const context = useContext(TasksContext);
-  if (!context) {
-    throw new Error('useTasksContext должен вызываться внутри TasksProvider');
+  function toggleTaskStatus(id: string) {
+    setTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, status: getNextStatus(task.status) } : task)),
+    );
   }
-  return context;
+
+  function getTaskById(id: string): Task | undefined {
+    return tasks.find((task) => task.id === id);
+  }
+
+  const value: TasksContextValue = {
+    tasks,
+    createTask,
+    updateTask,
+    removeTask,
+    toggleTaskStatus,
+    getTaskById,
+  };
+
+  return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;
 }

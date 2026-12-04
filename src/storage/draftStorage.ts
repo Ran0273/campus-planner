@@ -6,22 +6,28 @@ export const DRAFT_STORAGE_KEY = '@campus-planner/task-draft';
 
 const PRIORITIES: TaskPriority[] = ['low', 'medium', 'high'];
 
-function isTaskFormValues(value: unknown): value is TaskFormValues {
-  if (typeof value !== 'object' || value === null) return false;
+function parseDraft(value: unknown): TaskFormValues | null {
+  if (typeof value !== 'object' || value === null) return null;
   const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.title === 'string' &&
-    typeof candidate.subject === 'string' &&
-    PRIORITIES.includes(candidate.priority as TaskPriority)
-  );
+  if (
+    typeof candidate.title !== 'string' ||
+    typeof candidate.subject !== 'string' ||
+    !PRIORITIES.includes(candidate.priority as TaskPriority)
+  ) {
+    return null;
+  }
+  return {
+    title: candidate.title,
+    subject: candidate.subject,
+    priority: candidate.priority as TaskPriority,
+    dueDate: typeof candidate.dueDate === 'string' ? candidate.dueDate : '',
+  };
 }
 
 export async function loadDraft(): Promise<TaskFormValues | null> {
   try {
     const raw = await AsyncStorage.getItem(DRAFT_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return isTaskFormValues(parsed) ? parsed : null;
+    return raw ? parseDraft(JSON.parse(raw)) : null;
   } catch {
     return null;
   }

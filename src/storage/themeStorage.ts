@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { ThemeMode } from '../context/ThemeContext';
+import type { ThemeMode } from '../theme/colors';
 
 export const THEME_STORAGE_KEY = '@campus-planner/theme';
 

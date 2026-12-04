@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import TaskForm from '../../src/components/TaskForm';
-import { useTasksContext } from '../../src/context/TasksContext';
-import { useTheme } from '../../src/context/ThemeContext';
+import DraftBanner from '../../src/components/task/DraftBanner';
+import TaskForm from '../../src/components/task/TaskForm';
+import Screen from '../../src/components/ui/Screen';
 import { useTaskDraft } from '../../src/hooks/useTaskDraft';
-import { TaskFormValues } from '../../src/types/task';
+import { useTasks } from '../../src/hooks/useTasks';
+import { CreateTaskInput, TaskFormValues } from '../../src/types/task';
 
 export default function NewTaskScreen() {
-  const { addTask } = useTasksContext();
-  const { colors } = useTheme();
+  const { createTask } = useTasks();
   const { foundDraft, handleValuesChange, restoreDraft, discardDraft, removeDraft } = useTaskDraft();
 
   const [formKey, setFormKey] = useState(0);
@@ -24,39 +23,17 @@ export default function NewTaskScreen() {
     }
   }
 
-  function handleSubmit(values: TaskFormValues) {
-    addTask(values);
+  function handleSubmit(input: CreateTaskInput) {
+    createTask(input);
     removeDraft();
     router.back();
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <Screen scroll>
       {foundDraft && (
-        <View style={[styles.draftBanner, { backgroundColor: colors.card, borderColor: colors.primary }]}>
-          <Text style={[styles.draftTitle, { color: colors.text }]}>Найден черновик</Text>
-          <Text style={[styles.draftText, { color: colors.textSecondary }]} numberOfLines={2}>
-            {foundDraft.title || 'Без названия'} · {foundDraft.subject || 'без предмета'}
-          </Text>
-          <View style={styles.draftActions}>
-            <Pressable
-              onPress={handleRestore}
-              style={[styles.draftButton, { backgroundColor: colors.primary }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.draftButtonText, { color: colors.onPrimary }]}>Восстановить</Text>
-            </Pressable>
-            <Pressable
-              onPress={discardDraft}
-              style={[styles.draftButton, { borderColor: colors.border, borderWidth: 1 }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.draftButtonText, { color: colors.text }]}>Удалить черновик</Text>
-            </Pressable>
-          </View>
-        </View>
+        <DraftBanner draft={foundDraft} onRestore={handleRestore} onDiscard={discardDraft} />
       )}
-
       <TaskForm
         key={formKey}
         initialValues={initialValues}
@@ -64,41 +41,6 @@ export default function NewTaskScreen() {
         onSubmit={handleSubmit}
         onValuesChange={handleValuesChange}
       />
-    </ScrollView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-    gap: 16,
-  },
-  draftBanner: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 4,
-  },
-  draftTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  draftText: {
-    fontSize: 14,
-  },
-  draftActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 8,
-  },
-  draftButton: {
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  draftButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-});

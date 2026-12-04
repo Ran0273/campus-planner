@@ -4,7 +4,7 @@ import { clearDraft, loadDraft, saveDraft } from '../storage/draftStorage';
 import { TaskFormValues } from '../types/task';
 
 function isEmpty(values: TaskFormValues): boolean {
-  return values.title.trim() === '' && values.subject.trim() === '';
+  return !values.title.trim() && !values.subject.trim() && !values.dueDate.trim();
 }
 
 export function useTaskDraft() {

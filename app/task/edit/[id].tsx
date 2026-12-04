@@ -1,40 +1,36 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
 
-import TaskForm from '../../../src/components/TaskForm';
-import TaskNotFound from '../../../src/components/TaskNotFound';
-import { useTasksContext } from '../../../src/context/TasksContext';
-import { TaskFormValues } from '../../../src/types/task';
+import TaskForm from '../../../src/components/task/TaskForm';
+import TaskNotFound from '../../../src/components/task/TaskNotFound';
+import Screen from '../../../src/components/ui/Screen';
+import { useTasks } from '../../../src/hooks/useTasks';
+import { TaskRouteParams } from '../../../src/types/navigation';
+import { CreateTaskInput } from '../../../src/types/task';
+import { taskToFormValues } from '../../../src/utils/task';
 
 export default function EditTaskScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, updateTask } = useTasksContext();
-
-  const task = tasks.find((item) => item.id === id);
+  const { id } = useLocalSearchParams<TaskRouteParams>();
+  const { getTaskById, updateTask } = useTasks();
+  const task = getTaskById(id);
 
   if (!task) {
-    return <TaskNotFound />;
+    return (
+      <Screen>
+        <TaskNotFound />
+      </Screen>
+    );
   }
 
-  function handleSubmit(values: TaskFormValues) {
-    if (!task) return;
-    updateTask(task.id, values);
+  const taskId = task.id;
+
+  function handleSubmit(input: CreateTaskInput) {
+    updateTask(taskId, input);
     router.back();
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <TaskForm
-        initialValues={{ title: task.title, subject: task.subject, priority: task.priority }}
-        submitLabel="Сохранить"
-        onSubmit={handleSubmit}
-      />
-    </ScrollView>
+    <Screen scroll>
+      <TaskForm initialValues={taskToFormValues(task)} submitLabel="Сохранить" onSubmit={handleSubmit} />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-  },
-});
