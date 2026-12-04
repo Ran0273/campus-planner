@@ -1,64 +1,69 @@
-// Экран списка задач — маршрут «/» (главный экран).
+// Экран списка задач — маршрут «/».
 //
-// Это бывший App.tsx из ЛР 1, но легче:
-// - задачи и функции их изменения теперь в контексте (useTasksContext);
-// - форма уехала на отдельный экран /task/new;
-// - нажатие на карточку открывает детали /task/[id];
-// - в заголовке ссылка на настройки;
-// - цвета из темы.
-// Фильтр остался здесь: он нужен только этому экрану.
+// Что изменилось с ЛР 2 (сравни: git diff lab-02m lab-03m -- app/index.tsx):
+// - задачи — через хук useTasks(), а не useTasksContext();
+// - подсчёт, фильтр, поиск и сортировка — одной строкой через чистые функции
+//   из utils/task.ts, а не фильтрами прямо на экране;
+// - вся разметка шапки (статистика, кнопка, поиск, фильтры) — в TaskListHeader;
+// - пустой список и пустой поиск — EmptyState из UI-кита;
+// - адреса — из navigation/routes.ts, а не строками.
+// В итоге экран содержит только состояние отображения и связь компонентов
+// между собой (требование 6 задания).
 
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
-import TaskCard from '../src/components/TaskCard';
-import { useTasksContext } from '../src/context/TasksContext';
+import TaskCard from '../src/components/task/TaskCard';
+import TaskListHeader from '../src/components/task/TaskListHeader';
+import EmptyState from '../src/components/ui/EmptyState';
+import Screen from '../src/components/ui/Screen';
 import { useTheme } from '../src/context/ThemeContext';
-import { TaskFilter } from '../src/types/task';
-
-const FILTERS: { value: TaskFilter; label: string }[] = [
-  { value: 'all', label: 'Все' },
-  { value: 'active', label: 'Активные' },
-  { value: 'completed', label: 'Выполненные' },
-];
+import { useTasks } from '../src/hooks/useTasks';
+import { routes } from '../src/navigation/routes';
+import { spacing } from '../src/theme/spacing';
+import { TaskSortMode, TaskStatusFilter } from '../src/types/task';
+import { countTasks, selectVisibleTasks } from '../src/utils/task';
 
 export default function TaskListScreen() {
-  // Достаём из контекста только то, что нужно этому экрану.
-  const { tasks, toggleTask, deleteTask } = useTasksContext();
+  // Экран не знает, где и как хранятся задачи: он работает через useTasks().
+  const { tasks, toggleTaskStatus, removeTask } = useTasks();
   const { colors } = useTheme();
-  const [filter, setFilter] = useState<TaskFilter>('all');
 
-  // Как в ЛР 1: статистика и видимые задачи вычисляются, а не хранятся.
-  const completedCount = tasks.filter((task) => task.isCompleted).length;
-  const visibleTasks = tasks.filter((task) => {
-    if (filter === 'active') return !task.isCompleted;
-    if (filter === 'completed') return task.isCompleted;
-    return true;
+  // Настройки отображения — локальное состояние экрана (другим экранам не нужны).
+  const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
+  const [sortMode, setSortMode] = useState<TaskSortMode>('newest');
+  const [searchQuery, setSearchQuery] = useState(''); // доп. задание: поиск
+
+  // Вся логика выборки — в чистых функциях из utils/task.ts.
+  // Статистика по-прежнему по ВСЕМ задачам, видимые — после фильтра, поиска, сортировки.
+  const counts = countTasks(tasks);
+  const visibleTasks = selectVisibleTasks(tasks, {
+    status: statusFilter,
+    query: searchQuery,
+    sort: sortMode,
   });
 
-  // Требование ЛР 2: в маршрут передаём ТОЛЬКО id, а не весь объект задачи.
-  // Почему: параметры маршрута — это часть адреса (строки). Объект пришлось бы
-  // превращать в строку, он был бы копией и устарел бы, если задачу изменят.
-  // Экран деталей сам найдёт актуальную задачу в контексте по id.
-  //
-  // router.push кладёт новый экран поверх текущего — «назад» вернёт сюда.
-  function openTask(id: string) {
-    router.push({ pathname: '/task/[id]', params: { id } });
+  function resetFilters() {
+    setStatusFilter('all');
+    setSearchQuery('');
   }
 
-  const emptyText = tasks.length === 0 ? 'Список пока пуст' : 'Нет задач, подходящих под фильтр';
-
   return (
-    // <>...</> — фрагмент: группирует несколько элементов без лишнего View.
-    <>
-      {/* Stack.Screen внутри экрана меняет настройки ЕГО заголовка.
-          headerRight — что показать справа в заголовке. */}
+    // padded={false}: отступы задаёт сам список (contentContainerStyle).
+    <Screen padded={false}>
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={() => router.push('/settings')} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.headerLink, { color: colors.primary }]}>Настройки</Text>
+            <Pressable
+              onPress={() => router.push(routes.settings)}
+              hitSlop={8}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel="Настройки"
+            >
+              <Ionicons name="settings-outline" size={22} color={colors.text} />
             </Pressable>
           ),
         }}
@@ -67,109 +72,69 @@ export default function TaskListScreen() {
         data={visibleTasks}
         keyExtractor={(task) => task.id}
         renderItem={({ item }) => (
-          // Функции из контекста передаём в карточку напрямую.
-          <TaskCard task={item} onPress={openTask} onToggle={toggleTask} onDelete={deleteTask} />
+          <TaskCard
+            task={item}
+            onPress={(id) => router.push(routes.taskDetails(id))} // в маршрут — только id
+            onToggle={toggleTaskStatus}
+            onDelete={removeTask}
+          />
         )}
+        // Компонент-разделитель между элементами (вместо marginBottom у карточки).
+        ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        // Вся шапка — один компонент. Экран передаёт ему значения и функции.
         ListHeaderComponent={
-          <View>
-            <Text style={[styles.stats, { color: colors.textSecondary }]}>
-              Всего задач: {tasks.length} · Выполнено: {completedCount}
-            </Text>
-
-            {/* Кнопка добавления теперь открывает отдельный экран создания. */}
-            <Pressable
-              onPress={() => router.push('/task/new')}
-              style={[styles.addButton, { backgroundColor: colors.primary }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.addButtonText, { color: colors.onPrimary }]}>+ Новая задача</Text>
-            </Pressable>
-
-            <View style={styles.filterRow}>
-              {FILTERS.map((option) => {
-                const isActive = option.value === filter;
-                return (
-                  <Pressable
-                    key={option.value}
-                    onPress={() => setFilter(option.value)}
-                    style={[
-                      styles.filterChip,
-                      { borderColor: colors.border, backgroundColor: colors.card },
-                      // Активный фильтр — «инверсия»: фон цвета текста.
-                      isActive && { backgroundColor: colors.text, borderColor: colors.text },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: isActive }}
-                  >
-                    <Text
-                      style={[
-                        styles.filterText,
-                        { color: isActive ? colors.background : colors.text },
-                        isActive && styles.filterTextActive,
-                      ]}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
+          <TaskListHeader
+            counts={counts}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            sortMode={sortMode}
+            onSortModeChange={setSortMode}
+            onAddPress={() => router.push(routes.newTask)}
+          />
         }
+        // Два разных пустых состояния: задач нет вообще / ничего не нашлось.
         ListEmptyComponent={
-          <Text style={[styles.emptyText, { color: colors.textSecondary }]}>{emptyText}</Text>
+          tasks.length === 0 ? (
+            <EmptyState
+              icon="file-tray-outline"
+              title="Список пока пуст"
+              description="Добавьте первую учебную задачу."
+              actionLabel="Создать задачу"
+              onAction={() => router.push(routes.newTask)}
+            />
+          ) : (
+            <EmptyState
+              icon="search-outline"
+              title="Ничего не найдено"
+              description="Измените запрос или фильтр."
+              actionLabel="Сбросить фильтры"
+              onAction={resetFilters}
+            />
+          )
         }
       />
-    </>
+    </Screen>
   );
 }
 
+// Отступ между карточками списка.
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
 const styles = StyleSheet.create({
-  headerLink: {
-    fontSize: 16,
-    fontWeight: '600',
-    paddingHorizontal: 8,
+  separator: {
+    height: spacing.sm + 2,
+  },
+  headerButton: {
+    paddingHorizontal: spacing.sm,
   },
   listContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  stats: {
-    fontSize: 15,
-    marginBottom: 12,
-  },
-  addButton: {
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  addButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  filterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  filterText: {
-    fontSize: 14,
-  },
-  filterTextActive: {
-    fontWeight: '600',
-  },
-  emptyText: {
-    textAlign: 'center',
-    fontSize: 15,
-    marginTop: 32,
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
   },
 });

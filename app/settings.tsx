@@ -1,12 +1,17 @@
 // Экран настроек — маршрут /settings. Выбор светлой или тёмной темы.
 //
-// Сам экран ничего не хранит: текущая тема и функция смены приходят из
-// контекста темы. setMode применяет тему сразу во всём приложении
-// и сохраняет её в AsyncStorage (см. src/context/ThemeContext.tsx).
+// Что изменилось с ЛР 2: каркас — Screen, поверхность — Card, текст — AppText,
+// радиокнопка — иконка Ionicons. Логика та же: setMode из контекста темы.
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ThemeMode, useTheme } from '../src/context/ThemeContext';
+import AppText from '../src/components/ui/AppText';
+import Card from '../src/components/ui/Card';
+import Screen from '../src/components/ui/Screen';
+import { useTheme } from '../src/context/ThemeContext';
+import { ThemeMode } from '../src/theme/colors';
+import { spacing } from '../src/theme/spacing';
 
 const THEME_OPTIONS: { value: ThemeMode; label: string; description: string }[] = [
   { value: 'light', label: 'Светлая', description: 'Светлый фон и тёмный текст' },
@@ -17,96 +22,61 @@ export default function SettingsScreen() {
   const { mode, colors, setMode } = useTheme();
 
   return (
-    <View style={styles.container}>
-      <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Тема оформления</Text>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {/* map передаёт вторым аргументом индекс элемента — по нему рисуем
-            разделитель между вариантами (у первого варианта его нет). */}
+    <Screen scroll>
+      <AppText variant="label" tone="secondary">
+        ТЕМА ОФОРМЛЕНИЯ
+      </AppText>
+      {/* padding: 0 — у вариантов свои отступы, разделитель на всю ширину карточки. */}
+      <Card style={styles.card}>
         {THEME_OPTIONS.map((option, index) => {
           const isSelected = option.value === mode;
           return (
             <Pressable
               key={option.value}
               onPress={() => setMode(option.value)}
-              style={[
-                styles.option,
-                index > 0 && { borderTopWidth: 1, borderTopColor: colors.border },
-              ]}
+              style={[styles.option, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected }}
             >
               <View style={styles.optionText}>
-                <Text style={[styles.optionLabel, { color: colors.text }]}>{option.label}</Text>
-                <Text style={[styles.optionDescription, { color: colors.textSecondary }]}>
+                <AppText variant="body" style={styles.optionLabel}>
+                  {option.label}
+                </AppText>
+                <AppText variant="caption" tone="secondary">
                   {option.description}
-                </Text>
+                </AppText>
               </View>
-              {/* Радиокнопка: круг с точкой внутри у выбранного варианта. */}
-              <View
-                style={[
-                  styles.radio,
-                  { borderColor: isSelected ? colors.primary : colors.border },
-                ]}
-              >
-                {isSelected && <View style={[styles.radioDot, { backgroundColor: colors.primary }]} />}
-              </View>
+              <Ionicons
+                name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                size={22}
+                color={isSelected ? colors.primary : colors.textSecondary}
+              />
             </Pressable>
           );
         })}
-      </View>
-      <Text style={[styles.hint, { color: colors.textSecondary }]}>
+      </Card>
+      <AppText variant="caption" tone="secondary">
         Выбор сохраняется и применяется при следующем запуске.
-      </Text>
-    </View>
+      </AppText>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    textTransform: 'uppercase', // заглавными буквами
-    marginBottom: 8,
-  },
   card: {
-    borderWidth: 1,
-    borderRadius: 12,
+    padding: 0,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
-    gap: 12,
+    padding: spacing.md - 2,
+    gap: spacing.md - 4,
   },
   optionText: {
     flex: 1,
+    gap: 2,
   },
   optionLabel: {
-    fontSize: 16,
     fontWeight: '600',
-  },
-  optionDescription: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  hint: {
-    fontSize: 13,
-    marginTop: 10,
   },
 });

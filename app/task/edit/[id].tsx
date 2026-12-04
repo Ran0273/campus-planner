@@ -1,48 +1,44 @@
 // Экран редактирования задачи — маршрут /task/edit/[id].
 //
-// Та же форма, что и при создании (TaskForm), но с начальными значениями
-// задачи и другим обработчиком сохранения. Так форма не дублируется.
+// Та же форма, что и при создании. Что изменилось с ЛР 2:
+// - начальные значения формы собирает чистая функция taskToFormValues
+//   (у задачи dueDate может отсутствовать, а у формы это всегда строка);
+// - форма отдаёт CreateTaskInput, и он подходит для updateTask, потому что
+//   UpdateTaskInput — это Partial<CreateTaskInput> + статус.
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
 
-import TaskForm from '../../../src/components/TaskForm';
-import TaskNotFound from '../../../src/components/TaskNotFound';
-import { useTasksContext } from '../../../src/context/TasksContext';
-import { TaskFormValues } from '../../../src/types/task';
+import TaskForm from '../../../src/components/task/TaskForm';
+import TaskNotFound from '../../../src/components/task/TaskNotFound';
+import Screen from '../../../src/components/ui/Screen';
+import { useTasks } from '../../../src/hooks/useTasks';
+import { TaskRouteParams } from '../../../src/types/navigation';
+import { CreateTaskInput } from '../../../src/types/task';
+import { taskToFormValues } from '../../../src/utils/task';
 
 export default function EditTaskScreen() {
-  // Так же, как на экране деталей: из маршрута только id, задачу ищем в контексте.
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, updateTask } = useTasksContext();
-
-  const task = tasks.find((item) => item.id === id);
+  const { id } = useLocalSearchParams<TaskRouteParams>();
+  const { getTaskById, updateTask } = useTasks();
+  const task = getTaskById(id);
 
   if (!task) {
-    return <TaskNotFound />;
+    return (
+      <Screen>
+        <TaskNotFound />
+      </Screen>
+    );
   }
 
-  function handleSubmit(values: TaskFormValues) {
-    if (!task) return;
-    updateTask(task.id, values);
-    router.back(); // назад на экран деталей — он уже покажет новые данные
+  const taskId = task.id;
+
+  function handleSubmit(input: CreateTaskInput) {
+    updateTask(taskId, input);
+    router.back();
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <TaskForm
-        // Начальные значения — текущие поля задачи. id и статус форме не нужны.
-        initialValues={{ title: task.title, subject: task.subject, priority: task.priority }}
-        submitLabel="Сохранить"
-        onSubmit={handleSubmit}
-        // onValuesChange не передаём: черновик нужен только при создании.
-      />
-    </ScrollView>
+    <Screen scroll>
+      <TaskForm initialValues={taskToFormValues(task)} submitLabel="Сохранить" onSubmit={handleSubmit} />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: 16,
-  },
-});

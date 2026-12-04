@@ -1,27 +1,58 @@
-// Типы предметной области: учебная задача.
+// Типы предметной области. Здесь только описание данных — никакой логики и React.
 //
-// Этот файл не содержит ни одной строки, которая выполняется в приложении.
-// Типы существуют только для TypeScript: он проверяет код до запуска и
-// подсказывает ошибки в редакторе. После сборки типы просто исчезают.
+// Что изменилось в ЛР 3 (пункт 1 задания — «уточните модель данных»):
+// - isCompleted: boolean → status: 'active' | 'completed'. Union-тип читается
+//   понятнее и расширяется: можно добавить, например, 'archived', не ломая логику;
+// - новые поля createdAt (когда создана) и dueDate (необязательный срок);
+// - отдельные типы для создания и изменения задачи;
+// - типы фильтра, сортировки и статистики, чтобы не писать их «на месте».
 
-// Union-тип (объединение): переменная этого типа может хранить ТОЛЬКО одну из
-// трёх строк. Если написать priority: 'urgent', TypeScript подчеркнёт ошибку.
+// Union-типы: переменная может принять только одно из перечисленных значений.
+export type TaskStatus = 'active' | 'completed';
 export type TaskPriority = 'low' | 'medium' | 'high';
 
-// interface описывает форму объекта: какие поля и какого они типа.
-// Любой объект, который мы назовём Task, обязан иметь все пять полей.
 export interface Task {
-  id: string; // уникальный идентификатор — по нему ищем задачу при изменении, удалении и в маршруте
-  title: string; // название задачи
-  subject: string; // предмет
-  priority: TaskPriority; // приоритет — только одно из трёх значений выше
-  isCompleted: boolean; // выполнена или нет
+  id: string;
+  title: string;
+  subject: string;
+  priority: TaskPriority;
+  status: TaskStatus;
+  createdAt: string; // ISO-строка, например 2026-11-07T10:00:00.000Z
+  dueDate?: string; // ? — поле может отсутствовать; срок в формате ГГГГ-ММ-ДД
 }
 
-// Значения формы: всё, кроме id и статуса.
-// В ЛР 1 этот тип жил в TaskForm.tsx. Теперь он нужен сразу нескольким файлам
-// (форма, контекст задач, черновик, два экрана), поэтому переехал к остальным типам.
-export type TaskFormValues = Omit<Task, 'id' | 'isCompleted'>;
+// Данные для создания: всё, кроме полей, которые назначает само приложение.
+// Omit «вычитает» поля из типа Task. Итог: { title; subject; priority; dueDate? }.
+export type CreateTaskInput = Omit<Task, 'id' | 'createdAt' | 'status'>;
 
-// Значения фильтра списка (дополнительное задание ЛР 1).
-export type TaskFilter = 'all' | 'active' | 'completed';
+// Данные для изменения: любые поля создания + статус.
+// Partial<T> делает ВСЕ поля T необязательными — можно передать только то, что меняется.
+// & (пересечение) — «и то, и другое»: объединяет два типа в один.
+export type UpdateTaskInput = Partial<CreateTaskInput> & {
+  status?: TaskStatus;
+};
+
+// Значения формы. Pick «выбирает» нужные поля из Task (противоположность Omit).
+// Срок в форме — всегда строка (у поля ввода не бывает «нет значения»):
+// пустая строка означает «без срока».
+export type TaskFormValues = Pick<Task, 'title' | 'subject' | 'priority'> & {
+  dueDate: string;
+};
+
+// Ошибки формы: для каждого поля формы — необязательный текст ошибки.
+// keyof TaskFormValues = 'title' | 'subject' | 'priority' | 'dueDate';
+// Record<ключи, string> — объект с этими ключами; Partial — все необязательные.
+export type TaskFormErrors = Partial<Record<keyof TaskFormValues, string>>;
+
+// Настройки отображения списка.
+// 'all' | TaskStatus = 'all' | 'active' | 'completed' — фильтр строится из статуса,
+// поэтому новый статус автоматически станет вариантом фильтра.
+export type TaskStatusFilter = 'all' | TaskStatus;
+export type TaskSortMode = 'newest' | 'priority';
+
+// Результат подсчёта задач (utils/task.ts → countTasks).
+export interface TaskCounts {
+  total: number;
+  active: number;
+  completed: number;
+}

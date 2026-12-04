@@ -1,7 +1,9 @@
-// Черновик формы создания задачи в AsyncStorage (дополнительное задание ЛР 2).
+// Черновик формы создания задачи в AsyncStorage (доп. задание ЛР 2).
 //
-// AsyncStorage хранит только строки, поэтому объект перед записью превращаем
-// в строку JSON (JSON.stringify), а после чтения — обратно в объект (JSON.parse).
+// Что изменилось в ЛР 3: в форме появилось поле срока (dueDate). Черновик,
+// сохранённый старой версией приложения, этого поля не имеет. Поэтому вместо
+// простой проверки (type guard) — функция parseDraft, которая проверяет данные
+// и сама собирает правильный объект, подставляя '' вместо отсутствующего срока.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -11,27 +13,32 @@ export const DRAFT_STORAGE_KEY = '@campus-planner/task-draft';
 
 const PRIORITIES: TaskPriority[] = ['low', 'medium', 'high'];
 
-// Данные из хранилища — «чужие»: их могла записать старая версия приложения,
-// или они могли повредиться. Поэтому перед использованием проверяем форму объекта.
-// unknown — «тип неизвестен»: TypeScript не даст обратиться к полям, пока не проверим.
-function isTaskFormValues(value: unknown): value is TaskFormValues {
-  if (typeof value !== 'object' || value === null) return false;
+// Данные из хранилища — «чужие» данные: перед использованием проверяем их форму.
+// Возвращает готовые значения формы или null, если данные негодные.
+function parseDraft(value: unknown): TaskFormValues | null {
+  if (typeof value !== 'object' || value === null) return null;
   const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.title === 'string' &&
-    typeof candidate.subject === 'string' &&
-    PRIORITIES.includes(candidate.priority as TaskPriority)
-  );
+  if (
+    typeof candidate.title !== 'string' ||
+    typeof candidate.subject !== 'string' ||
+    !PRIORITIES.includes(candidate.priority as TaskPriority)
+  ) {
+    return null;
+  }
+  return {
+    title: candidate.title,
+    subject: candidate.subject,
+    priority: candidate.priority as TaskPriority,
+    dueDate: typeof candidate.dueDate === 'string' ? candidate.dueDate : '', // старый черновик — без срока
+  };
 }
 
 export async function loadDraft(): Promise<TaskFormValues | null> {
   try {
     const raw = await AsyncStorage.getItem(DRAFT_STORAGE_KEY);
-    if (!raw) return null; // черновика нет
-    const parsed: unknown = JSON.parse(raw); // может бросить ошибку на испорченной строке → catch
-    return isTaskFormValues(parsed) ? parsed : null;
+    return raw ? parseDraft(JSON.parse(raw)) : null;
   } catch {
-    return null;
+    return null; // в том числе испорченный JSON
   }
 }
 
