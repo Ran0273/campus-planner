@@ -21,6 +21,7 @@ import {
 } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TasksProvider } from '../src/context/TasksContext';
@@ -29,15 +30,22 @@ import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 // Провайдеры оборачивают весь навигатор, поэтому тема и задачи доступны на
 // любом экране. Порядок важен: TasksProvider и RootNavigator внутри
 // ThemeProvider, значит, могут вызывать useTheme().
+//
+// ЛР 5: GestureHandlerRootView — корневой контейнер обработки жестов из
+// react-native-gesture-handler. Жесты (GestureDetector) работают только внутри него,
+// поэтому он самый внешний. style={{ flex: 1 }} — занять весь экран, иначе высота
+// контейнера будет нулевой и приложение не отобразится.
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <TasksProvider>
-          <RootNavigator />
-        </TasksProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <TasksProvider>
+            <RootNavigator />
+          </TasksProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -99,6 +107,9 @@ function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   loading: {
     flex: 1,
     alignItems: 'center',

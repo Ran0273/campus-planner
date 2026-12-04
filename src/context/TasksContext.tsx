@@ -11,6 +11,8 @@
 // ЛР 4 (доп. задание): контекст запоминает id последней созданной задачи, чтобы
 // список подсветил её карточку. Это обычное React-состояние, а не SharedValue:
 // «какая задача новая» — данные, а не кадры анимации.
+//
+// ЛР 5 (доп. задание): restoreTask возвращает удалённую задачу по кнопке «Отменить».
 
 import { createContext, ReactNode, useCallback, useState } from 'react';
 
@@ -28,6 +30,7 @@ export interface TasksContextValue {
   removeTask: (id: string) => void;
   toggleTaskStatus: (id: string) => void;
   getTaskById: (id: string) => Task | undefined; // undefined — такой задачи нет
+  restoreTask: (task: Task) => void; // ЛР 5: вернуть удалённую задачу
   // ЛР 4: id только что созданной задачи (null — подсвечивать нечего) и сброс подсветки.
   lastCreatedId: string | null;
   clearLastCreatedId: () => void;
@@ -78,6 +81,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     return tasks.find((task) => task.id === id);
   }
 
+  // Возвращаем задачу целиком (с прежними id, статусом и датой создания) в начало списка.
+  // some — есть ли уже задача с таким id: двойное нажатие «Отменить» не создаст дубликат.
+  function restoreTask(task: Task) {
+    setTasks((prev) => (prev.some((item) => item.id === task.id) ? prev : [task, ...prev]));
+  }
+
   // Явный тип value: если забыть операцию, TypeScript сразу укажет на ошибку.
   const value: TasksContextValue = {
     tasks,
@@ -86,6 +95,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     removeTask,
     toggleTaskStatus,
     getTaskById,
+    restoreTask,
     lastCreatedId,
     clearLastCreatedId,
   };

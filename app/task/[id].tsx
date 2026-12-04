@@ -6,6 +6,9 @@
 // - вся разметка данных — в TaskDetailsCard; здесь только кнопки и навигация;
 // - кнопки — AppButton с вариантами primary / secondary / danger.
 // Экран сократился со 125 строк до ~50.
+//
+// ЛР 5: удаление и здесь только после подтверждения (тот же confirmAction, что и
+// при свайпе влево в списке).
 
 import { router, useLocalSearchParams } from 'expo-router';
 
@@ -15,6 +18,7 @@ import AppButton from '../../src/components/ui/AppButton';
 import Screen from '../../src/components/ui/Screen';
 import { useTasks } from '../../src/hooks/useTasks';
 import { routes } from '../../src/navigation/routes';
+import { confirmAction } from '../../src/services/dialogs';
 import { TaskRouteParams } from '../../src/types/navigation';
 
 export default function TaskDetailsScreen() {
@@ -35,8 +39,17 @@ export default function TaskDetailsScreen() {
   // что task проверен на undefined. В ЛР 2 для этого была повторная проверка
   // if (!task) return; внутри handleDelete.
   const taskId = task.id;
+  const taskTitle = task.title;
 
-  function handleDelete() {
+  // async: ждём ответа в диалоге. «Отмена» — остаёмся на экране.
+  async function handleDelete() {
+    const confirmed = await confirmAction({
+      title: 'Удалить задачу?',
+      message: `«${taskTitle}» будет удалена.`,
+      confirmText: 'Удалить',
+      destructive: true,
+    });
+    if (!confirmed) return;
     removeTask(taskId);
     router.back();
   }

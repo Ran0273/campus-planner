@@ -16,6 +16,11 @@
 // - каждая карточка обёрнута в Animated.View с готовыми переходами entering (появление)
 //   и exiting (исчезновение) — пункт 3 задания;
 // - карточке передаются onEdit и подсветка новой задачи (доп. задание).
+//
+// ЛР 5 (жесты):
+// - каждая карточка обёрнута в SwipeableTaskCard: свайп вправо — статус, влево — удаление;
+// - удаление (свайпом и кнопкой «Удалить» в карточке) идёт через useUndoableDelete:
+//   сначала подтверждение, после удаления 5 секунд видна плашка «Отменить».
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
@@ -23,12 +28,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
+import SwipeableTaskCard from '../src/components/task/SwipeableTaskCard';
 import TaskCard from '../src/components/task/TaskCard';
 import TaskListHeader from '../src/components/task/TaskListHeader';
+import UndoBar from '../src/components/task/UndoBar';
 import EmptyState from '../src/components/ui/EmptyState';
 import Screen from '../src/components/ui/Screen';
 import { useTheme } from '../src/context/ThemeContext';
 import { useTasks } from '../src/hooks/useTasks';
+import { UNDO_TIMEOUT_MS, useUndoableDelete } from '../src/hooks/useUndoableDelete';
 import { routes } from '../src/navigation/routes';
 import { spacing } from '../src/theme/spacing';
 import { TaskSortMode, TaskStatusFilter } from '../src/types/task';
@@ -36,7 +44,9 @@ import { countTasks, selectVisibleTasks } from '../src/utils/task';
 
 export default function TaskListScreen() {
   // Экран не знает, где и как хранятся задачи: он работает через useTasks().
-  const { tasks, toggleTaskStatus, removeTask, lastCreatedId, clearLastCreatedId } = useTasks();
+  // removeTask здесь больше не нужен: удаляет хук useUndoableDelete после подтверждения.
+  const { tasks, toggleTaskStatus, lastCreatedId, clearLastCreatedId } = useTasks();
+  const { requestDelete, deletedTask, undo } = useUndoableDelete();
   const { colors } = useTheme();
 
   // Настройки отображения — локальное состояние экрана (другим экранам не нужны).
@@ -92,15 +102,19 @@ export default function TaskListScreen() {
             exiting={FadeOutLeft.duration(250)}
             style={styles.item}
           >
-            <TaskCard
-              task={item}
-              onOpen={(id) => router.push(routes.taskDetails(id))} // в маршрут — только id
-              onEdit={(id) => router.push(routes.editTask(id))}
-              onToggle={toggleTaskStatus}
-              onDelete={removeTask}
-              isHighlighted={item.id === lastCreatedId}
-              onHighlightEnd={clearLastCreatedId}
-            />
+            {/* Свайп вправо — toggleTaskStatus, влево — requestDelete (с подтверждением).
+                Внутри — та же TaskCard из ЛР 4: нажатие по-прежнему открывает детали. */}
+            <SwipeableTaskCard task={item} onSwipeRight={toggleTaskStatus} onSwipeLeft={requestDelete}>
+              <TaskCard
+                task={item}
+                onOpen={(id) => router.push(routes.taskDetails(id))} // в маршрут — только id
+                onEdit={(id) => router.push(routes.editTask(id))}
+                onToggle={toggleTaskStatus}
+                onDelete={requestDelete} // кнопка «Удалить» тоже спрашивает подтверждение
+                isHighlighted={item.id === lastCreatedId}
+                onHighlightEnd={clearLastCreatedId}
+              />
+            </SwipeableTaskCard>
           </Animated.View>
         )}
         contentContainerStyle={styles.listContent}
@@ -139,6 +153,17 @@ export default function TaskListScreen() {
           )
         }
       />
+      {/* Плашка «Отменить» — поверх списка, пока deletedTask не null.
+          key={deletedTask.id}: при новом удалении плашка создаётся заново,
+          и полоска времени начинается с начала. */}
+      {deletedTask && (
+        <UndoBar
+          key={deletedTask.id}
+          title={deletedTask.title}
+          durationMs={UNDO_TIMEOUT_MS}
+          onUndo={undo}
+        />
+      )}
     </Screen>
   );
 }
