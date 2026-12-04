@@ -11,6 +11,7 @@ export interface TasksContextValue {
   removeTask: (id: string) => void;
   toggleTaskStatus: (id: string) => void;
   getTaskById: (id: string) => Task | undefined;
+  restoreTask: (task: Task) => void;
   lastCreatedId: string | null;
   clearLastCreatedId: () => void;
 }
@@ -53,6 +54,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     return tasks.find((task) => task.id === id);
   }
 
+  function restoreTask(task: Task) {
+    setTasks((prev) => (prev.some((item) => item.id === task.id) ? prev : [task, ...prev]));
+  }
+
   const value: TasksContextValue = {
     tasks,
     createTask,
@@ -60,6 +65,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     removeTask,
     toggleTaskStatus,
     getTaskById,
+    restoreTask,
     lastCreatedId,
     clearLastCreatedId,
   };

@@ -4,19 +4,23 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
+import SwipeableTaskCard from '../src/components/task/SwipeableTaskCard';
 import TaskCard from '../src/components/task/TaskCard';
 import TaskListHeader from '../src/components/task/TaskListHeader';
+import UndoBar from '../src/components/task/UndoBar';
 import EmptyState from '../src/components/ui/EmptyState';
 import Screen from '../src/components/ui/Screen';
 import { useTheme } from '../src/context/ThemeContext';
 import { useTasks } from '../src/hooks/useTasks';
+import { UNDO_TIMEOUT_MS, useUndoableDelete } from '../src/hooks/useUndoableDelete';
 import { routes } from '../src/navigation/routes';
 import { spacing } from '../src/theme/spacing';
 import { TaskSortMode, TaskStatusFilter } from '../src/types/task';
 import { countTasks, selectVisibleTasks } from '../src/utils/task';
 
 export default function TaskListScreen() {
-  const { tasks, toggleTaskStatus, removeTask, lastCreatedId, clearLastCreatedId } = useTasks();
+  const { tasks, toggleTaskStatus, lastCreatedId, clearLastCreatedId } = useTasks();
+  const { requestDelete, deletedTask, undo } = useUndoableDelete();
   const { colors } = useTheme();
 
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
@@ -62,15 +66,17 @@ export default function TaskListScreen() {
             exiting={FadeOutLeft.duration(250)}
             style={styles.item}
           >
-            <TaskCard
-              task={item}
-              onOpen={(id) => router.push(routes.taskDetails(id))}
-              onEdit={(id) => router.push(routes.editTask(id))}
-              onToggle={toggleTaskStatus}
-              onDelete={removeTask}
-              isHighlighted={item.id === lastCreatedId}
-              onHighlightEnd={clearLastCreatedId}
-            />
+            <SwipeableTaskCard task={item} onSwipeRight={toggleTaskStatus} onSwipeLeft={requestDelete}>
+              <TaskCard
+                task={item}
+                onOpen={(id) => router.push(routes.taskDetails(id))}
+                onEdit={(id) => router.push(routes.editTask(id))}
+                onToggle={toggleTaskStatus}
+                onDelete={requestDelete}
+                isHighlighted={item.id === lastCreatedId}
+                onHighlightEnd={clearLastCreatedId}
+              />
+            </SwipeableTaskCard>
           </Animated.View>
         )}
         contentContainerStyle={styles.listContent}
@@ -107,6 +113,14 @@ export default function TaskListScreen() {
           )
         }
       />
+      {deletedTask && (
+        <UndoBar
+          key={deletedTask.id}
+          title={deletedTask.title}
+          durationMs={UNDO_TIMEOUT_MS}
+          onUndo={undo}
+        />
+      )}
     </Screen>
   );
 }

@@ -6,6 +6,7 @@ import AppButton from '../../src/components/ui/AppButton';
 import Screen from '../../src/components/ui/Screen';
 import { useTasks } from '../../src/hooks/useTasks';
 import { routes } from '../../src/navigation/routes';
+import { confirmAction } from '../../src/services/dialogs';
 import { TaskRouteParams } from '../../src/types/navigation';
 
 export default function TaskDetailsScreen() {
@@ -22,8 +23,16 @@ export default function TaskDetailsScreen() {
   }
 
   const taskId = task.id;
+  const taskTitle = task.title;
 
-  function handleDelete() {
+  async function handleDelete() {
+    const confirmed = await confirmAction({
+      title: 'Удалить задачу?',
+      message: `«${taskTitle}» будет удалена.`,
+      confirmText: 'Удалить',
+      destructive: true,
+    });
+    if (!confirmed) return;
     removeTask(taskId);
     router.back();
   }
