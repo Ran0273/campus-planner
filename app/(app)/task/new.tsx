@@ -7,12 +7,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import DraftBanner from '../../src/components/task/DraftBanner';
-import TaskForm from '../../src/components/task/TaskForm';
-import Screen from '../../src/components/ui/Screen';
-import { useTaskDraft } from '../../src/hooks/useTaskDraft';
-import { useTasks } from '../../src/hooks/useTasks';
-import { CreateTaskInput, TaskFormValues } from '../../src/types/task';
+import DraftBanner from '../../../src/components/task/DraftBanner';
+import TaskForm from '../../../src/components/task/TaskForm';
+import Screen from '../../../src/components/ui/Screen';
+import { useTaskDraft } from '../../../src/hooks/useTaskDraft';
+import { useTasks } from '../../../src/hooks/useTasks';
+import { CreateTaskInput, TaskFormValues } from '../../../src/types/task';
 
 export default function NewTaskScreen() {
   const { createTask } = useTasks();

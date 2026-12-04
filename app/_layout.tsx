@@ -1,63 +1,62 @@
 // Корневой layout — «рамка» вокруг всех экранов приложения.
 //
-// Как устроен Expo Router: каждый файл в папке app/ — это экран, а путь к файлу —
-// его адрес (маршрут):
-//   app/index.tsx          → /                (список задач)
-//   app/task/new.tsx       → /task/new        (создание)
-//   app/task/[id].tsx      → /task/123        (детали; [id] — переменная часть адреса)
-//   app/task/edit/[id].tsx → /task/edit/123   (редактирование)
-//   app/settings.tsx       → /settings        (настройки)
-// Файл _layout.tsx не экран: он оборачивает все экраны своей папки.
+// ЛР 6: экраны разделены на две группы маршрутов. Папка в скобках — группа:
+// она объединяет экраны, но в адрес НЕ попадает:
+//   app/(auth)/login.tsx          → /login           (вход, для гостя)
+//   app/(app)/index.tsx           → /                (список задач)
+//   app/(app)/task/new.tsx        → /task/new        (создание)
+//   app/(app)/task/[id].tsx       → /task/123        (детали)
+//   app/(app)/task/edit/[id].tsx  → /task/edit/123   (редактирование)
+//   app/(app)/settings.tsx        → /settings        (настройки)
+// Адреса экранов задач остались прежними — ссылки (routes.ts) менять не пришлось.
+// У каждой группы свой _layout.tsx; этот файл — общий над ними.
 //
-// В ЛР 1 точкой входа был index.ts → App.tsx. Теперь в package.json
-// "main": "expo-router/entry" — роутер сам находит папку app/ и этот файл.
+// Точка входа — "main": "expo-router/entry" в package.json: роутер сам находит
+// папку app/ и этот файл.
 
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider as NavigationThemeProvider, // as — переименование при импорте (имя ThemeProvider занято нашим)
-  Stack,
-  type Theme,
-} from 'expo-router';
+import { ThemeProvider as NavigationThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { TasksProvider } from '../src/context/TasksContext';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
+import { createNavigationTheme } from '../src/theme/navigationTheme';
 
-// Провайдеры оборачивают весь навигатор, поэтому тема и задачи доступны на
-// любом экране. Порядок важен: TasksProvider и RootNavigator внутри
-// ThemeProvider, значит, могут вызывать useTheme().
+// Провайдеры оборачивают весь навигатор, поэтому тема, сессия и задачи доступны
+// на любом экране. Порядок важен: AuthProvider внутри ThemeProvider, а
+// RootNavigator внутри обоих, значит, может вызывать и useTheme(), и useAuth().
 //
-// ЛР 5: GestureHandlerRootView — корневой контейнер обработки жестов из
-// react-native-gesture-handler. Жесты (GestureDetector) работают только внутри него,
-// поэтому он самый внешний. style={{ flex: 1 }} — занять весь экран, иначе высота
-// контейнера будет нулевой и приложение не отобразится.
+// ЛР 5: GestureHandlerRootView — корневой контейнер жестов; самый внешний,
+// style={{ flex: 1 }} — иначе высота будет нулевой.
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <ThemeProvider>
-          <TasksProvider>
-            <RootNavigator />
-          </TasksProvider>
+          <AuthProvider>
+            <TasksProvider>
+              <RootNavigator />
+            </TasksProvider>
+          </AuthProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
-// Отдельный компонент нужен потому, что useTheme() работает только ВНУТРИ
-// ThemeProvider. В самом RootLayout провайдер ещё только создаётся.
+// Отдельный компонент: useTheme() и useAuth() работают только ВНУТРИ провайдеров.
 function RootNavigator() {
-  const { mode, colors, isLoading } = useTheme();
+  // isLoading: isThemeLoading — переименование при деструктуризации: у обоих хуков
+  // поле называется isLoading, а нужны оба.
+  const { mode, colors, isLoading: isThemeLoading } = useTheme();
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
 
-  // Требование ЛР 2: пока тема читается из AsyncStorage, не показывать
-  // интерфейс в неверной теме. Показываем нейтральный экран со спиннером.
-  // Ранний return: остальной код функции в этом случае не выполняется.
-  if (isLoading) {
+  // 1. Пока читаются тема и сессия, никуда не перенаправляем — показываем загрузку.
+  // Иначе на долю секунды мелькнул бы экран входа у уже вошедшего пользователя.
+  if (isThemeLoading || isAuthLoading) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" />
@@ -65,42 +64,26 @@ function RootNavigator() {
     );
   }
 
-  // У навигатора своя тема (цвет заголовков, фон при переходах).
-  // Берём стандартную светлую или тёмную и подменяем цвета на наши.
-  const baseNavigationTheme = mode === 'dark' ? DarkTheme : DefaultTheme;
-  const navigationTheme: Theme = {
-    ...baseNavigationTheme,
-    colors: {
-      ...baseNavigationTheme.colors,
-      primary: colors.primary,
-      background: colors.background,
-      card: colors.card,
-      text: colors.text,
-      border: colors.border,
-    },
-  };
-
+  // 2. Пункт 4 задания — защищённые маршруты. Stack.Protected: экраны внутри
+  // доступны, только пока guard = true.
+  //   - гость (isAuthenticated = false) видит только (auth);
+  //   - после входа (auth) закрывается, открывается (app) — переход происходит сам,
+  //     экрану входа не нужно вызывать router.replace;
+  //   - после выхода — наоборот.
+  // redirectTo — куда отправить при попытке открыть закрытый экран: прямой переход
+  // на /task/123 без сессии вернёт на /login, а /login после входа — на /.
   return (
-    <NavigationThemeProvider value={navigationTheme}>
-      {/* Иконки строки состояния (время, батарея): светлые на тёмной теме и наоборот. */}
+    <NavigationThemeProvider value={createNavigationTheme(mode, colors)}>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      {/* Stack — стек экранов: новый экран кладётся сверху (push), «назад»
-          снимает верхний (back). Так работает история переходов. */}
-      <Stack
-        // Общие настройки для всех экранов стека.
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.card },
-          headerTintColor: colors.text, // цвет заголовка и стрелки «назад»
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      >
-        {/* Заголовки экранов. name — путь файла внутри app/ без расширения. */}
-        <Stack.Screen name="index" options={{ title: 'Campus Planner' }} />
-        <Stack.Screen name="task/new" options={{ title: 'Новая задача' }} />
-        <Stack.Screen name="task/[id]" options={{ title: 'Задача' }} />
-        <Stack.Screen name="task/edit/[id]" options={{ title: 'Редактирование' }} />
-        <Stack.Screen name="settings" options={{ title: 'Настройки' }} />
+      {/* headerShown: false — у корневого стека заголовка нет: заголовки рисует
+          стек группы (app), иначе их было бы два друг над другом. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Protected guard={isAuthenticated} redirectTo="/login">
+          <Stack.Screen name="(app)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!isAuthenticated} redirectTo="/">
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
       </Stack>
     </NavigationThemeProvider>
   );

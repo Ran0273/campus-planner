@@ -8,13 +8,13 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 
-import TaskForm from '../../../src/components/task/TaskForm';
-import TaskNotFound from '../../../src/components/task/TaskNotFound';
-import Screen from '../../../src/components/ui/Screen';
-import { useTasks } from '../../../src/hooks/useTasks';
-import { TaskRouteParams } from '../../../src/types/navigation';
-import { CreateTaskInput } from '../../../src/types/task';
-import { taskToFormValues } from '../../../src/utils/task';
+import TaskForm from '../../../../src/components/task/TaskForm';
+import TaskNotFound from '../../../../src/components/task/TaskNotFound';
+import Screen from '../../../../src/components/ui/Screen';
+import { useTasks } from '../../../../src/hooks/useTasks';
+import { TaskRouteParams } from '../../../../src/types/navigation';
+import { CreateTaskInput } from '../../../../src/types/task';
+import { taskToFormValues } from '../../../../src/utils/task';
 
 export default function EditTaskScreen() {
   const { id } = useLocalSearchParams<TaskRouteParams>();

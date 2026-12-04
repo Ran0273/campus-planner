@@ -28,19 +28,19 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
-import SwipeableTaskCard from '../src/components/task/SwipeableTaskCard';
-import TaskCard from '../src/components/task/TaskCard';
-import TaskListHeader from '../src/components/task/TaskListHeader';
-import UndoBar from '../src/components/task/UndoBar';
-import EmptyState from '../src/components/ui/EmptyState';
-import Screen from '../src/components/ui/Screen';
-import { useTheme } from '../src/context/ThemeContext';
-import { useTasks } from '../src/hooks/useTasks';
-import { UNDO_TIMEOUT_MS, useUndoableDelete } from '../src/hooks/useUndoableDelete';
-import { routes } from '../src/navigation/routes';
-import { spacing } from '../src/theme/spacing';
-import { TaskSortMode, TaskStatusFilter } from '../src/types/task';
-import { countTasks, selectVisibleTasks } from '../src/utils/task';
+import SwipeableTaskCard from '../../src/components/task/SwipeableTaskCard';
+import TaskCard from '../../src/components/task/TaskCard';
+import TaskListHeader from '../../src/components/task/TaskListHeader';
+import UndoBar from '../../src/components/task/UndoBar';
+import EmptyState from '../../src/components/ui/EmptyState';
+import Screen from '../../src/components/ui/Screen';
+import { useTheme } from '../../src/context/ThemeContext';
+import { useTasks } from '../../src/hooks/useTasks';
+import { UNDO_TIMEOUT_MS, useUndoableDelete } from '../../src/hooks/useUndoableDelete';
+import { routes } from '../../src/navigation/routes';
+import { spacing } from '../../src/theme/spacing';
+import { TaskSortMode, TaskStatusFilter } from '../../src/types/task';
+import { countTasks, selectVisibleTasks } from '../../src/utils/task';
 
 export default function TaskListScreen() {
   // Экран не знает, где и как хранятся задачи: он работает через useTasks().
