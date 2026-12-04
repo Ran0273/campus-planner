@@ -9,11 +9,19 @@
 // - адреса — из navigation/routes.ts, а не строками.
 // В итоге экран содержит только состояние отображения и связь компонентов
 // между собой (требование 6 задания).
+//
+// ЛР 4 (Reanimated):
+// - FlatList → Animated.FlatList: при удалении оставшиеся карточки плавно сдвигаются
+//   (itemLayoutAnimation);
+// - каждая карточка обёрнута в Animated.View с готовыми переходами entering (появление)
+//   и exiting (исчезновение) — пункт 3 задания;
+// - карточке передаются onEdit и подсветка новой задачи (доп. задание).
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
 import TaskCard from '../src/components/task/TaskCard';
 import TaskListHeader from '../src/components/task/TaskListHeader';
@@ -28,7 +36,7 @@ import { countTasks, selectVisibleTasks } from '../src/utils/task';
 
 export default function TaskListScreen() {
   // Экран не знает, где и как хранятся задачи: он работает через useTasks().
-  const { tasks, toggleTaskStatus, removeTask } = useTasks();
+  const { tasks, toggleTaskStatus, removeTask, lastCreatedId, clearLastCreatedId } = useTasks();
   const { colors } = useTheme();
 
   // Настройки отображения — локальное состояние экрана (другим экранам не нужны).
@@ -68,19 +76,33 @@ export default function TaskListScreen() {
           ),
         }}
       />
-      <FlatList
+      {/* Animated.FlatList — тот же FlatList, но умеет анимировать раскладку элементов.
+          LinearTransition: когда карточка исчезает, остальные плавно занимают её место. */}
+      <Animated.FlatList
         data={visibleTasks}
         keyExtractor={(task) => task.id}
+        itemLayoutAnimation={LinearTransition.duration(250)}
         renderItem={({ item }) => (
-          <TaskCard
-            task={item}
-            onPress={(id) => router.push(routes.taskDetails(id))} // в маршрут — только id
-            onToggle={toggleTaskStatus}
-            onDelete={removeTask}
-          />
+          // entering — анимация при появлении элемента, exiting — при исчезновении.
+          // FadeInDown: проявление со сдвигом сверху вниз; FadeOutLeft: уход влево.
+          // Задача удаляется из состояния сразу (removeTask), а Reanimated доигрывает
+          // анимацию «снимка» карточки. Удаление анимация не задерживает.
+          <Animated.View
+            entering={FadeInDown.duration(300)}
+            exiting={FadeOutLeft.duration(250)}
+            style={styles.item}
+          >
+            <TaskCard
+              task={item}
+              onOpen={(id) => router.push(routes.taskDetails(id))} // в маршрут — только id
+              onEdit={(id) => router.push(routes.editTask(id))}
+              onToggle={toggleTaskStatus}
+              onDelete={removeTask}
+              isHighlighted={item.id === lastCreatedId}
+              onHighlightEnd={clearLastCreatedId}
+            />
+          </Animated.View>
         )}
-        // Компонент-разделитель между элементами (вместо marginBottom у карточки).
-        ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         // Вся шапка — один компонент. Экран передаёт ему значения и функции.
@@ -121,20 +143,18 @@ export default function TaskListScreen() {
   );
 }
 
-// Отступ между карточками списка.
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
 const styles = StyleSheet.create({
-  separator: {
-    height: spacing.sm + 2,
-  },
   headerButton: {
     paddingHorizontal: spacing.sm,
   },
   listContent: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  // Отступ под каждой карточкой. В ЛР 3 был ItemSeparatorComponent, но разделитель —
+  // отдельный элемент вне Animated.View: он не анимировался бы вместе с карточкой.
+  // Отступ внутри обёртки уезжает и исчезает вместе с ней.
+  item: {
+    marginBottom: spacing.sm + 2,
   },
 });

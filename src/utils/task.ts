@@ -89,6 +89,20 @@ export function isOverdue(task: Pick<Task, 'dueDate' | 'status'>, today: Date = 
   return task.dueDate < toDateKey(today);
 }
 
+// Ограничить число диапазоном [min, max] (ЛР 4).
+// Math.max поднимает слишком маленькое до min, Math.min опускает слишком большое до max.
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+// Доля выполненных задач от 0 до 1 для блока «Прогресс» (ЛР 4, пункт 4):
+// completedCount / totalCount. Задач нет — прогресс 0, а не деление на ноль (NaN).
+// clamp — страховка, чтобы полоса никогда не стала шире дорожки.
+export function getCompletionRatio(counts: TaskCounts): number {
+  if (counts.total === 0) return 0;
+  return clamp(counts.completed / counts.total, 0, 1);
+}
+
 // active → completed, completed → active.
 export function getNextStatus(status: TaskStatus): TaskStatus {
   return status === 'active' ? 'completed' : 'active';

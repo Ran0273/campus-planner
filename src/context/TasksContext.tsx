@@ -7,8 +7,12 @@
 // - хук доступа вынесен в отдельный файл src/hooks/useTasks.ts (как в целевой
 //   структуре задания), поэтому контекст и его тип теперь экспортируются;
 // - логика «следующий статус» и «новый id» — в чистых функциях utils/task.ts.
+//
+// ЛР 4 (доп. задание): контекст запоминает id последней созданной задачи, чтобы
+// список подсветил её карточку. Это обычное React-состояние, а не SharedValue:
+// «какая задача новая» — данные, а не кадры анимации.
 
-import { createContext, ReactNode, useState } from 'react';
+import { createContext, ReactNode, useCallback, useState } from 'react';
 
 import { INITIAL_TASKS } from '../data/initialTasks';
 import { CreateTaskInput, Task, UpdateTaskInput } from '../types/task';
@@ -24,6 +28,9 @@ export interface TasksContextValue {
   removeTask: (id: string) => void;
   toggleTaskStatus: (id: string) => void;
   getTaskById: (id: string) => Task | undefined; // undefined — такой задачи нет
+  // ЛР 4: id только что созданной задачи (null — подсвечивать нечего) и сброс подсветки.
+  lastCreatedId: string | null;
+  clearLastCreatedId: () => void;
 }
 
 // null по умолчанию: так хук useTasks() поймёт, что его вызвали вне провайдера.
@@ -31,6 +38,7 @@ export const TasksContext = createContext<TasksContextValue | null>(null);
 
 export function TasksProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
+  const [lastCreatedId, setLastCreatedId] = useState<string | null>(null);
 
   // Поля, которые назначает приложение, а не пользователь: id, статус, дата создания.
   function createTask(input: CreateTaskInput): Task {
@@ -41,8 +49,14 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(), // текущее время в формате ISO
     };
     setTasks((prev) => [task, ...prev]);
+    setLastCreatedId(task.id); // список подсветит эту карточку
     return task;
   }
+
+  // useCallback возвращает одну и ту же функцию между перерисовками.
+  // Карточка указывает её в зависимостях useEffect; новая функция на каждом
+  // рендере перезапускала бы эффект подсветки и сбрасывала таймер.
+  const clearLastCreatedId = useCallback(() => setLastCreatedId(null), []);
 
   // { ...task, ...input } — поля из input заменяют старые, остальные остаются.
   function updateTask(id: string, input: UpdateTaskInput) {
@@ -72,6 +86,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     removeTask,
     toggleTaskStatus,
     getTaskById,
+    lastCreatedId,
+    clearLastCreatedId,
   };
 
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;
