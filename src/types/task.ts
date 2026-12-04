@@ -8,4 +8,6 @@ export interface Task {
   isCompleted: boolean;
 }
 
+export type TaskFormValues = Omit<Task, 'id' | 'isCompleted'>;
+
 export type TaskFilter = 'all' | 'active' | 'completed';

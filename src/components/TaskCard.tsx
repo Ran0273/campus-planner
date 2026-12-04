@@ -1,14 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useTheme } from '../context/ThemeContext';
 import { Task, TaskPriority } from '../types/task';
 
-const PRIORITY_LABELS: Record<TaskPriority, string> = {
+export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   low: 'Низкий',
   medium: 'Средний',
   high: 'Высокий',
 };
 
-const PRIORITY_COLORS: Record<TaskPriority, string> = {
+export const PRIORITY_COLORS: Record<TaskPriority, string> = {
   low: '#2E9D5B',
   medium: '#D98E04',
   high: '#D64545',
@@ -16,31 +17,51 @@ const PRIORITY_COLORS: Record<TaskPriority, string> = {
 
 interface TaskCardProps {
   task: Task;
+  onPress: (id: string) => void;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
 }
 
-export default function TaskCard({ task, onToggle, onDelete }: TaskCardProps) {
+export default function TaskCard({ task, onPress, onToggle, onDelete }: TaskCardProps) {
+  const { colors } = useTheme();
   const priorityColor = PRIORITY_COLORS[task.priority];
 
   return (
-    <View style={[styles.card, task.isCompleted && styles.cardCompleted]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.card, borderColor: colors.border },
+        task.isCompleted && styles.cardCompleted,
+      ]}
+    >
       <Pressable
         onPress={() => onToggle(task.id)}
-        style={[styles.checkbox, task.isCompleted && styles.checkboxChecked]}
+        style={[
+          styles.checkbox,
+          { borderColor: colors.primary },
+          task.isCompleted && { backgroundColor: colors.primary },
+        ]}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: task.isCompleted }}
         accessibilityLabel="Изменить статус задачи"
         hitSlop={8}
       >
-        {task.isCompleted && <Text style={styles.checkmark}>✓</Text>}
+        {task.isCompleted && <Text style={[styles.checkmark, { color: colors.onPrimary }]}>✓</Text>}
       </Pressable>
 
-      <View style={styles.content}>
-        <Text style={[styles.title, task.isCompleted && styles.titleCompleted]} numberOfLines={2}>
+      <Pressable
+        onPress={() => onPress(task.id)}
+        style={styles.content}
+        accessibilityRole="button"
+        accessibilityLabel={`Открыть задачу ${task.title}`}
+      >
+        <Text
+          style={[styles.title, { color: colors.text }, task.isCompleted && styles.titleCompleted]}
+          numberOfLines={2}
+        >
           {task.title}
         </Text>
-        <Text style={styles.subject} numberOfLines={1}>
+        <Text style={[styles.subject, { color: colors.textSecondary }]} numberOfLines={1}>
           {task.subject}
         </Text>
         <View style={styles.metaRow}>
@@ -49,9 +70,11 @@ export default function TaskCard({ task, onToggle, onDelete }: TaskCardProps) {
               {PRIORITY_LABELS[task.priority]}
             </Text>
           </View>
-          <Text style={styles.status}>{task.isCompleted ? 'Выполнена' : 'Активна'}</Text>
+          <Text style={[styles.status, { color: colors.textSecondary }]}>
+            {task.isCompleted ? 'Выполнена' : 'Активна'}
+          </Text>
         </View>
-      </View>
+      </Pressable>
 
       <Pressable
         onPress={() => onDelete(task.id)}
@@ -60,7 +83,7 @@ export default function TaskCard({ task, onToggle, onDelete }: TaskCardProps) {
         accessibilityLabel="Удалить задачу"
         hitSlop={8}
       >
-        <Text style={styles.deleteText}>Удалить</Text>
+        <Text style={[styles.deleteText, { color: colors.danger }]}>Удалить</Text>
       </Pressable>
     </View>
   );
@@ -70,12 +93,10 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E3E6EC',
     gap: 12,
   },
   cardCompleted: {
@@ -86,15 +107,10 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 13,
     borderWidth: 2,
-    borderColor: '#4F6BED',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxChecked: {
-    backgroundColor: '#4F6BED',
-  },
   checkmark: {
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -105,14 +121,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1B1F29',
   },
   titleCompleted: {
     textDecorationLine: 'line-through',
   },
   subject: {
     fontSize: 14,
-    color: '#5B6372',
   },
   metaRow: {
     flexDirection: 'row',
@@ -132,14 +146,12 @@ const styles = StyleSheet.create({
   },
   status: {
     fontSize: 12,
-    color: '#5B6372',
   },
   deleteButton: {
     paddingVertical: 6,
     paddingHorizontal: 8,
   },
   deleteText: {
-    color: '#D64545',
     fontSize: 14,
     fontWeight: '600',
   },
