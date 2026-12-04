@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getErrorMessage } from '../api/client';
+import { useCreateTaskMutation, useDeleteTaskMutation } from '../features/tasks/useTaskMutations';
 import { confirmAction } from '../services/dialogs';
 import { Task } from '../types/task';
-import { useTasks } from './useTasks';
+import { taskToCreateInput } from '../utils/task';
 
 export const UNDO_TIMEOUT_MS = 5000;
 
 export function useUndoableDelete() {
-  const { getTaskById, removeTask, restoreTask } = useTasks();
+  const deleteMutation = useDeleteTaskMutation();
+  const createMutation = useCreateTaskMutation();
   const [deletedTask, setDeletedTask] = useState<Task | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimer = useCallback(() => {
@@ -18,10 +22,7 @@ export function useUndoableDelete() {
 
   useEffect(() => clearTimer, [clearTimer]);
 
-  async function requestDelete(id: string) {
-    const task = getTaskById(id);
-    if (!task) return;
-
+  async function requestDelete(task: Task) {
     const confirmed = await confirmAction({
       title: 'Удалить задачу?',
       message: `«${task.title}» будет удалена.`,
@@ -30,19 +31,32 @@ export function useUndoableDelete() {
     });
     if (!confirmed) return;
 
-    removeTask(id);
-
-    clearTimer();
-    setDeletedTask(task);
-    timerRef.current = setTimeout(() => setDeletedTask(null), UNDO_TIMEOUT_MS);
+    setError(null);
+    deleteMutation.mutate(task.id, {
+      onSuccess: () => {
+        clearTimer();
+        setDeletedTask(task);
+        timerRef.current = setTimeout(() => setDeletedTask(null), UNDO_TIMEOUT_MS);
+      },
+      onError: (mutationError) => setError(`Не удалось удалить: ${getErrorMessage(mutationError)}`),
+    });
   }
 
   function undo() {
     if (!deletedTask) return;
     clearTimer();
-    restoreTask(deletedTask);
+    const task = deletedTask;
     setDeletedTask(null);
+    createMutation.mutate(taskToCreateInput(task), {
+      onError: (mutationError) => setError(`Не удалось вернуть задачу: ${getErrorMessage(mutationError)}`),
+    });
   }
 
-  return { requestDelete, deletedTask, undo };
+  return {
+    requestDelete,
+    deletedTask,
+    undo,
+    error,
+    clearError: () => setError(null),
+  };
 }

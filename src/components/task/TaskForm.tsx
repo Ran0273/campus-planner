@@ -11,12 +11,15 @@ import AppInput from '../ui/AppInput';
 import AppText from '../ui/AppText';
 import Card from '../ui/Card';
 import ChipGroup from '../ui/ChipGroup';
+import ErrorBanner from '../ui/ErrorBanner';
 
 interface TaskFormProps {
   initialValues?: TaskFormValues;
   submitLabel: string;
   onSubmit: (input: CreateTaskInput) => void;
   onValuesChange?: (values: TaskFormValues) => void;
+  isSubmitting?: boolean;
+  submitError?: string | null;
 }
 
 const EMPTY_VALUES: TaskFormValues = { title: '', subject: '', priority: 'medium', dueDate: '' };
@@ -33,6 +36,8 @@ export default function TaskForm({
   submitLabel,
   onSubmit,
   onValuesChange,
+  isSubmitting = false,
+  submitError = null,
 }: TaskFormProps) {
   const [values, setValues] = useState<TaskFormValues>(initialValues);
   const [errors, setErrors] = useState<TaskFormErrors>({});
@@ -45,6 +50,7 @@ export default function TaskForm({
   }
 
   function handleSubmit() {
+    if (isSubmitting) return;
     const nextErrors = validateTaskForm(values);
     if (hasErrors(nextErrors)) {
       setErrors(nextErrors);
@@ -105,7 +111,14 @@ export default function TaskForm({
         ))}
       </View>
 
-      <AppButton title={submitLabel} onPress={handleSubmit} style={styles.submit} />
+      {submitError && <ErrorBanner message={submitError} />}
+
+      <AppButton
+        title={isSubmitting ? 'Сохранение…' : submitLabel}
+        onPress={handleSubmit}
+        loading={isSubmitting}
+        style={styles.submit}
+      />
     </Card>
   );
 }

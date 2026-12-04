@@ -93,7 +93,17 @@ export function formValuesToInput(values: TaskFormValues): CreateTaskInput {
     title: values.title.trim(),
     subject: values.subject.trim(),
     priority: values.priority,
-    dueDate: dueDate || undefined,
+    dueDate: dueDate || null,
+  };
+}
+
+export function taskToCreateInput(task: Task): CreateTaskInput {
+  return {
+    title: task.title,
+    subject: task.subject,
+    priority: task.priority,
+    status: task.status,
+    dueDate: task.dueDate,
   };
 }
 
@@ -104,8 +114,4 @@ export function taskToFormValues(task: Task): TaskFormValues {
     priority: task.priority,
     dueDate: task.dueDate ?? '',
   };
-}
-
-export function createTaskId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }

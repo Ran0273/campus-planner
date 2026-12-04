@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 import { getCurrentUser, signIn as signInRequest } from '../api/auth';
@@ -41,6 +42,7 @@ async function restoreStoredSession(): Promise<RestoreResult> {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -70,19 +72,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     restoreStoredSession().then(applyRestoreResult);
   }, [applyRestoreResult]);
 
-  const signIn = useCallback(async (credentials: LoginInput) => {
-    const response = await signInRequest(credentials);
-    await saveToken(response.accessToken);
-    setSessionError(null);
-    setAccessToken(response.accessToken);
-    setUser(response.user);
-  }, []);
+  const signIn = useCallback(
+    async (credentials: LoginInput) => {
+      const response = await signInRequest(credentials);
+      await saveToken(response.accessToken);
+      queryClient.clear();
+      setSessionError(null);
+      setAccessToken(response.accessToken);
+      setUser(response.user);
+    },
+    [queryClient],
+  );
 
   const signOut = useCallback(async () => {
     await removeToken();
     setAccessToken(null);
     setUser(null);
-  }, []);
+    queryClient.clear();
+  }, [queryClient]);
 
   const checkSession = useCallback(async (): Promise<User> => {
     if (!accessToken) throw new Error('Нет активной сессии.');

@@ -53,3 +53,32 @@ export async function authorizedFetch(path: string, token: string, init: Request
   headers.set('Authorization', `Bearer ${token}`);
   return apiFetch(path, { ...init, headers });
 }
+
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+interface RequestOptions {
+  method?: HttpMethod;
+  body?: unknown;
+}
+
+async function sendAuthorized(path: string, token: string, options: RequestOptions): Promise<Response> {
+  const hasBody = options.body !== undefined;
+  const response = await authorizedFetch(path, token, {
+    method: options.method ?? 'GET',
+    headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+    body: hasBody ? JSON.stringify(options.body) : undefined,
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response));
+  }
+  return response;
+}
+
+export async function apiRequest<T>(path: string, token: string, options: RequestOptions = {}): Promise<T> {
+  const response = await sendAuthorized(path, token, options);
+  return (await response.json()) as T;
+}
+
+export async function apiRequestNoContent(path: string, token: string, options: RequestOptions = {}): Promise<void> {
+  await sendAuthorized(path, token, options);
+}
