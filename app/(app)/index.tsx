@@ -21,52 +21,140 @@
 // - каждая карточка обёрнута в SwipeableTaskCard: свайп вправо — статус, влево — удаление;
 // - удаление (свайпом и кнопкой «Удалить» в карточке) идёт через useUndoableDelete:
 //   сначала подтверждение, после удаления 5 секунд видна плашка «Отменить».
+//
+// ЛР 7 (серверные данные, TanStack Query):
+// - задачи — из useTasksQuery (GET /tasks), а не из контекста; контекст отдаёт только
+//   UI-состояние (фильтр, сортировка, поиск, подсветка) через useTasksUi();
+// - фильтр по статусу уходит на сервер (доп. задание) и становится частью ключа кэша;
+// - состояния: первая загрузка, ошибка с «Повторить», пустой список, pull-to-refresh;
+// - смена статуса и удаление — мутации (PATCH, DELETE).
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
+import { getErrorMessage } from '../../src/api/client';
 import SwipeableTaskCard from '../../src/components/task/SwipeableTaskCard';
 import TaskCard from '../../src/components/task/TaskCard';
 import TaskListHeader from '../../src/components/task/TaskListHeader';
 import UndoBar from '../../src/components/task/UndoBar';
 import EmptyState from '../../src/components/ui/EmptyState';
+import ErrorBanner from '../../src/components/ui/ErrorBanner';
+import LoadingState from '../../src/components/ui/LoadingState';
 import Screen from '../../src/components/ui/Screen';
 import { useTheme } from '../../src/context/ThemeContext';
-import { useTasks } from '../../src/hooks/useTasks';
+import { useToggleTaskStatus } from '../../src/features/tasks/useTaskMutations';
+import { useTasksQuery } from '../../src/features/tasks/useTasksQuery';
+import { useTasksUi } from '../../src/hooks/useTasksUi';
 import { UNDO_TIMEOUT_MS, useUndoableDelete } from '../../src/hooks/useUndoableDelete';
 import { routes } from '../../src/navigation/routes';
 import { spacing } from '../../src/theme/spacing';
-import { TaskSortMode, TaskStatusFilter } from '../../src/types/task';
+import { Task } from '../../src/types/task';
 import { countTasks, selectVisibleTasks } from '../../src/utils/task';
 
 export default function TaskListScreen() {
-  // Экран не знает, где и как хранятся задачи: он работает через useTasks().
-  // removeTask здесь больше не нужен: удаляет хук useUndoableDelete после подтверждения.
-  const { tasks, toggleTaskStatus, lastCreatedId, clearLastCreatedId } = useTasks();
-  const { requestDelete, deletedTask, undo } = useUndoableDelete();
   const { colors } = useTheme();
+  // ЛР 7: UI-состояние списка — в контексте (фильтр, сортировка, поиск, подсветка);
+  // сами задачи — в кэше TanStack Query.
+  const ui = useTasksUi();
 
-  // Настройки отображения — локальное состояние экрана (другим экранам не нужны).
-  const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
-  const [sortMode, setSortMode] = useState<TaskSortMode>('newest');
-  const [searchQuery, setSearchQuery] = useState(''); // доп. задание: поиск
+  // Доп. задание: серверная фильтрация. 'all' — без параметра, иначе ?status=active|completed.
+  // Статус попадает в ключ кэша ['tasks', userId, { status }] — у каждого фильтра своя запись.
+  const statusParam = ui.statusFilter === 'all' ? undefined : ui.statusFilter;
+  const tasksQuery = useTasksQuery({ status: statusParam });
+  // Статистика и прогресс — по ВСЕМ задачам, поэтому нужен ещё список без фильтра.
+  // При фильтре «Все» оба хука используют один и тот же ключ, и запрос уходит один.
+  const allTasksQuery = useTasksQuery({});
 
-  // Вся логика выборки — в чистых функциях из utils/task.ts.
-  // Статистика по-прежнему по ВСЕМ задачам, видимые — после фильтра, поиска, сортировки.
-  const counts = countTasks(tasks);
+  const { toggleTaskStatus } = useToggleTaskStatus();
+  // Удаление с подтверждением и кнопкой «Отменить» (ЛР 5), теперь через DELETE.
+  const undoable = useUndoableDelete();
+  // true, пока пользователь тянет список вниз (pull-to-refresh) и идёт обновление.
+  const [isManualRefresh, setIsManualRefresh] = useState(false);
+
+  // data — undefined, пока ответа ещё нет; ?? [] — тогда работаем с пустым массивом.
+  const tasks = tasksQuery.data ?? [];
+  const counts = countTasks(allTasksQuery.data ?? []);
+  // Поиск и сортировка — на клиенте, теми же чистыми функциями из ЛР 3.
+  // Фильтр уже применил сервер; повторная проверка статуса здесь ничего не меняет.
   const visibleTasks = selectVisibleTasks(tasks, {
-    status: statusFilter,
-    query: searchQuery,
-    sort: sortMode,
+    status: ui.statusFilter,
+    query: ui.searchQuery,
+    sort: ui.sortMode,
   });
 
-  function resetFilters() {
-    setStatusFilter('all');
-    setSearchQuery('');
+  // Свайп и кнопки карточки сообщают только id (так устроены компоненты ЛР 4–5),
+  // а мутациям нужна задача целиком (текущий статус, название для подтверждения).
+  function findTask(id: string): Task | undefined {
+    return tasks.find((task) => task.id === id);
   }
+  function handleToggle(id: string) {
+    const task = findTask(id);
+    if (task) toggleTaskStatus(task);
+  }
+  function handleDelete(id: string) {
+    const task = findTask(id);
+    // void — результат (Promise) намеренно не ждём: ошибки хук покажет сам.
+    if (task) void undoable.requestDelete(task);
+  }
+
+  // Pull-to-refresh: явный refetch обоих запросов. Promise.all ждёт, пока завершатся оба.
+  async function handleRefresh() {
+    setIsManualRefresh(true);
+    await Promise.all([tasksQuery.refetch(), allTasksQuery.refetch()]);
+    setIsManualRefresh(false);
+  }
+
+  function resetFilters() {
+    ui.setStatusFilter('all');
+    ui.setSearchQuery('');
+  }
+
+  // Что показать вместо списка, когда в нём нет карточек. Порядок проверок важен.
+  function renderEmpty() {
+    // 1. Первая загрузка: данных ещё нет вообще (isPending — «ещё ни одного ответа»).
+    if (tasksQuery.isPending) return <LoadingState text="Загружаем задачи…" />;
+    // 2. Ошибка, и показать нечего — текст ошибки и «Повторить» (refetch).
+    if (tasksQuery.isError) {
+      return (
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Не удалось загрузить задачи"
+          description={getErrorMessage(tasksQuery.error)}
+          actionLabel="Повторить"
+          onAction={() => void tasksQuery.refetch()}
+        />
+      );
+    }
+    // 3. У пользователя нет ни одной задачи.
+    if (counts.total === 0 && !statusParam) {
+      return (
+        <EmptyState
+          icon="file-tray-outline"
+          title="Список пока пуст"
+          description="Добавьте первую учебную задачу."
+          actionLabel="Создать задачу"
+          onAction={() => router.push(routes.newTask)}
+        />
+      );
+    }
+    // 4. Задачи есть, но фильтр или поиск ничего не нашли.
+    return (
+      <EmptyState
+        icon="search-outline"
+        title="Ничего не найдено"
+        description="Измените запрос или фильтр."
+        actionLabel="Сбросить фильтры"
+        onAction={resetFilters}
+      />
+    );
+  }
+
+  // Ошибка фонового обновления, когда старые данные уже на экране: список не прячем,
+  // а показываем плашку над ним.
+  const backgroundError = tasksQuery.isError && tasksQuery.data ? getErrorMessage(tasksQuery.error) : null;
 
   return (
     // padded={false}: отступы задаёт сам список (contentContainerStyle).
@@ -95,73 +183,72 @@ export default function TaskListScreen() {
         renderItem={({ item }) => (
           // entering — анимация при появлении элемента, exiting — при исчезновении.
           // FadeInDown: проявление со сдвигом сверху вниз; FadeOutLeft: уход влево.
-          // Задача удаляется из состояния сразу (removeTask), а Reanimated доигрывает
-          // анимацию «снимка» карточки. Удаление анимация не задерживает.
+          // Задача исчезает из data после ответа сервера и перезапроса списка,
+          // а Reanimated доигрывает анимацию «снимка» карточки.
           <Animated.View
             entering={FadeInDown.duration(300)}
             exiting={FadeOutLeft.duration(250)}
             style={styles.item}
           >
-            {/* Свайп вправо — toggleTaskStatus, влево — requestDelete (с подтверждением).
+            {/* Свайп вправо — смена статуса (PATCH), влево — удаление с подтверждением.
                 Внутри — та же TaskCard из ЛР 4: нажатие по-прежнему открывает детали. */}
-            <SwipeableTaskCard task={item} onSwipeRight={toggleTaskStatus} onSwipeLeft={requestDelete}>
+            <SwipeableTaskCard task={item} onSwipeRight={handleToggle} onSwipeLeft={handleDelete}>
               <TaskCard
                 task={item}
                 onOpen={(id) => router.push(routes.taskDetails(id))} // в маршрут — только id
                 onEdit={(id) => router.push(routes.editTask(id))}
-                onToggle={toggleTaskStatus}
-                onDelete={requestDelete} // кнопка «Удалить» тоже спрашивает подтверждение
-                isHighlighted={item.id === lastCreatedId}
-                onHighlightEnd={clearLastCreatedId}
+                onToggle={handleToggle}
+                onDelete={handleDelete} // кнопка «Удалить» тоже спрашивает подтверждение
+                isHighlighted={item.id === ui.lastCreatedId}
+                onHighlightEnd={ui.clearLastCreatedId}
               />
             </SwipeableTaskCard>
           </Animated.View>
         )}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
-        // Вся шапка — один компонент. Экран передаёт ему значения и функции.
-        ListHeaderComponent={
-          <TaskListHeader
-            counts={counts}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
-            sortMode={sortMode}
-            onSortModeChange={setSortMode}
-            onAddPress={() => router.push(routes.newTask)}
+        // ЛР 7: pull-to-refresh. RefreshControl — стандартный индикатор «потяни вниз»;
+        // refreshing — показывать ли его, onRefresh — что делать, когда потянули.
+        refreshControl={
+          <RefreshControl
+            refreshing={isManualRefresh}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary} // цвет индикатора на iOS
+            colors={[colors.primary]} // и на Android
           />
         }
-        // Два разных пустых состояния: задач нет вообще / ничего не нашлось.
-        ListEmptyComponent={
-          tasks.length === 0 ? (
-            <EmptyState
-              icon="file-tray-outline"
-              title="Список пока пуст"
-              description="Добавьте первую учебную задачу."
-              actionLabel="Создать задачу"
-              onAction={() => router.push(routes.newTask)}
+        // Вся шапка — один компонент. Экран передаёт ему значения и функции.
+        // Под ней — плашки ошибок (ЛР 7), когда список уже показан.
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <TaskListHeader
+              counts={counts}
+              searchQuery={ui.searchQuery}
+              onSearchChange={ui.setSearchQuery}
+              statusFilter={ui.statusFilter}
+              onStatusFilterChange={ui.setStatusFilter}
+              sortMode={ui.sortMode}
+              onSortModeChange={ui.setSortMode}
+              onAddPress={() => router.push(routes.newTask)}
             />
-          ) : (
-            <EmptyState
-              icon="search-outline"
-              title="Ничего не найдено"
-              description="Измените запрос или фильтр."
-              actionLabel="Сбросить фильтры"
-              onAction={resetFilters}
-            />
-          )
+            {backgroundError && (
+              <ErrorBanner message={backgroundError} onRetry={() => void tasksQuery.refetch()} />
+            )}
+            {undoable.error && <ErrorBanner message={undoable.error} onDismiss={undoable.clearError} />}
+          </View>
         }
+        // Загрузка, ошибка или одно из двух пустых состояний (renderEmpty выше).
+        ListEmptyComponent={renderEmpty()}
       />
       {/* Плашка «Отменить» — поверх списка, пока deletedTask не null.
           key={deletedTask.id}: при новом удалении плашка создаётся заново,
           и полоска времени начинается с начала. */}
-      {deletedTask && (
+      {undoable.deletedTask && (
         <UndoBar
-          key={deletedTask.id}
-          title={deletedTask.title}
+          key={undoable.deletedTask.id}
+          title={undoable.deletedTask.title}
           durationMs={UNDO_TIMEOUT_MS}
-          onUndo={undo}
+          onUndo={undoable.undo}
         />
       )}
     </Screen>
@@ -174,7 +261,11 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingBottom: spacing.xl * 3, // ЛР 7: место под плашку «Отменить», чтобы не закрывала последнюю карточку
+  },
+  header: {
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
   // Отступ под каждой карточкой. В ЛР 3 был ItemSeparatorComponent, но разделитель —
   // отдельный элемент вне Animated.View: он не анимировался бы вместе с карточкой.

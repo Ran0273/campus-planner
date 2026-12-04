@@ -7,7 +7,7 @@
 // - подсчёт выполненных (был прямо в app/index.tsx)    → countTasks
 // - фильтрация по статусу (была там же)                → filterByStatus
 // - проверка полей формы (была в TaskForm.handleSubmit) → validateTaskForm
-// - создание id (было Date.now() в контексте)           → createTaskId
+// - создание id (было Date.now() в контексте)           → createTaskId (с ЛР 7 id выдаёт сервер, функция удалена)
 // Новое: сортировка, поиск, просрочка, преобразования форма ↔ задача.
 
 import {
@@ -128,14 +128,27 @@ export function hasErrors(errors: TaskFormErrors): boolean {
 }
 
 // Значения формы → данные для создания/изменения задачи.
-// Пустой срок '' превращается в undefined — «срока нет».
+// Пустой срок '' превращается в null — «срока нет». ЛР 7: так понимает сервер;
+// пустую строку он не примет, а undefined в PATCH значил бы «не менять срок».
 export function formValuesToInput(values: TaskFormValues): CreateTaskInput {
   const dueDate = values.dueDate.trim();
   return {
     title: values.title.trim(),
     subject: values.subject.trim(),
     priority: values.priority,
-    dueDate: dueDate || undefined,
+    dueDate: dueDate || null,
+  };
+}
+
+// ЛР 7: удалённая задача → тело POST /tasks. Сервер не умеет восстанавливать
+// удалённое, поэтому «Отменить» создаёт задачу заново с теми же данными.
+export function taskToCreateInput(task: Task): CreateTaskInput {
+  return {
+    title: task.title,
+    subject: task.subject,
+    priority: task.priority,
+    status: task.status,
+    dueDate: task.dueDate,
   };
 }
 
@@ -147,10 +160,4 @@ export function taskToFormValues(task: Task): TaskFormValues {
     priority: task.priority,
     dueDate: task.dueDate ?? '',
   };
-}
-
-// Уникальный id: время в 36-ричной системе + случайный хвост.
-// Date.now() из ЛР 1 мог совпасть, если создать две задачи в одну миллисекунду.
-export function createTaskId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }

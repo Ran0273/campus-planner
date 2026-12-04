@@ -33,7 +33,7 @@ export default function ProgressBar({ progress, height = 8 }: ProgressBarProps) 
 
   // Прогресс изменился (отметили задачу) → плавно ведём полосу к новому значению.
   // withTiming — анимация за фиксированное время (здесь 600 мс) с плавным разгоном и торможением.
-  // Источник истины — counts из useTasks(); SharedValue только «догоняет» его на экране.
+  // Источник истины — counts (считаются из списка задач); SharedValue только «догоняет» его на экране.
   useEffect(() => {
     animatedValue.value = withTiming(value, { duration: 600 });
   }, [value, animatedValue]);

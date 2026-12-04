@@ -7,7 +7,12 @@
 //   3. signOut — удалить токен и очистить состояние.
 // Куда перейти после входа или выхода, решает корневой layout (app/_layout.tsx):
 // он смотрит на isAuthenticated, а этот файл про навигацию ничего не знает.
+//
+// ЛР 7: при входе и выходе очищается кэш TanStack Query, чтобы задачи прошлого
+// пользователя не мелькнули у следующего. Выход при 401 от запросов задач делает
+// useAuthorizedRequest — он вызывает тот же signOut.
 
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 // signIn as signInRequest — переименование при импорте: имя signIn занято функцией контекста ниже.
@@ -63,6 +68,8 @@ async function restoreStoredSession(): Promise<RestoreResult> {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  // ЛР 7: AuthProvider находится внутри QueryClientProvider, поэтому может очистить кэш.
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   // true с самого начала: пока не проверили сессию, неизвестно, какой экран показывать.
@@ -101,21 +108,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Пункт 2: вход. Ошибки (неверный пароль, нет сети) не ловим здесь —
   // они «пролетают» дальше на экран входа, и он показывает текст.
-  const signIn = useCallback(async (credentials: LoginInput) => {
-    const response = await signInRequest(credentials);
-    await saveToken(response.accessToken); // сначала сохранить токен в SecureStore
-    setSessionError(null);
-    setAccessToken(response.accessToken); // потом обновить состояние —
-    setUser(response.user); // isAuthenticated станет true, и layout откроет (app)
-  }, []);
+  const signIn = useCallback(
+    async (credentials: LoginInput) => {
+      const response = await signInRequest(credentials);
+      await saveToken(response.accessToken); // сначала сохранить токен в SecureStore
+      queryClient.clear(); // ЛР 7: никаких данных от предыдущей сессии
+      setSessionError(null);
+      setAccessToken(response.accessToken); // потом обновить состояние —
+      setUser(response.user); // isAuthenticated станет true, и layout откроет (app)
+    },
+    [queryClient], // функция использует queryClient — он в зависимостях
+  );
 
   // Пункт 5: выход.
   const signOut = useCallback(async () => {
     await removeToken(); // 1. удалить токен из SecureStore
     setAccessToken(null); // 2. очистить состояние
     setUser(null);
-    // 3. экран входа откроется сам: корневой layout видит isAuthenticated = false.
-  }, []);
+    queryClient.clear(); // 3. ЛР 7: очистить кэш TanStack Query (задачи пользователя)
+    // 4. экран входа откроется сам: корневой layout видит isAuthenticated = false.
+  }, [queryClient]);
 
   // Доп. задание: «Проверить сессию» в настройках.
   const checkSession = useCallback(async (): Promise<User> => {

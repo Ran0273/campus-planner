@@ -3,19 +3,23 @@
 // Что изменилось с ЛР 2: разметка плашки черновика — в компоненте DraftBanner,
 // каркас — Screen, задача создаётся через createTask из useTasks().
 // Логика экрана (черновик, key формы, back) та же.
+//
+// ЛР 7: задача создаётся мутацией (POST /tasks). Назад и удаление черновика —
+// только после ответа сервера: если запрос упал, введённые данные остаются в форме.
 
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { getErrorMessage } from '../../../src/api/client';
 import DraftBanner from '../../../src/components/task/DraftBanner';
 import TaskForm from '../../../src/components/task/TaskForm';
 import Screen from '../../../src/components/ui/Screen';
+import { useCreateTaskMutation } from '../../../src/features/tasks/useTaskMutations';
 import { useTaskDraft } from '../../../src/hooks/useTaskDraft';
-import { useTasks } from '../../../src/hooks/useTasks';
 import { CreateTaskInput, TaskFormValues } from '../../../src/types/task';
 
 export default function NewTaskScreen() {
-  const { createTask } = useTasks();
+  const create = useCreateTaskMutation();
   const { foundDraft, handleValuesChange, restoreDraft, discardDraft, removeDraft } = useTaskDraft();
 
   // При восстановлении черновика пересоздаём форму с новыми начальными значениями:
@@ -32,9 +36,13 @@ export default function NewTaskScreen() {
   }
 
   function handleSubmit(input: CreateTaskInput) {
-    createTask(input);
-    removeDraft();
-    router.back(); // сохраняем историю переходов — просто возвращаемся
+    // mutate(данные, { onSuccess }) — onSuccess вызовется, когда сервер ответит 200.
+    create.mutate(input, {
+      onSuccess: () => {
+        removeDraft(); // задача создана — черновик больше не нужен
+        router.back(); // сохраняем историю переходов — просто возвращаемся
+      },
+    });
   }
 
   return (
@@ -48,6 +56,8 @@ export default function NewTaskScreen() {
         submitLabel="Создать"
         onSubmit={handleSubmit}
         onValuesChange={handleValuesChange}
+        isSubmitting={create.isPending} // «Сохранение…», кнопка заблокирована
+        submitError={create.error ? getErrorMessage(create.error) : null}
       />
     </Screen>
   );

@@ -10,7 +10,8 @@
 // Появление и исчезновение карточки целиком — entering/exiting на экране списка.
 //
 // Главное правило задания: SharedValue не хранит данные. Статус задачи — task.status
-// из useTasks(); SharedValue только плавно «догоняет» его на экране.
+// из данных задачи (ЛР 3–6 — useTasks(), с ЛР 7 — сервер); SharedValue только
+// плавно «догоняет» его на экране.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
@@ -77,7 +78,7 @@ export default function TaskCard({
   // поэтому при первом показе карточка сразу в нужном виде, без анимации.
   const statusProgress = useSharedValue(isCompleted ? 1 : 0);
 
-  // Статус в useTasks() изменился → пружиной ведём statusProgress к новому значению.
+  // Статус задачи изменился → пружиной ведём statusProgress к новому значению.
   // Зависимость — isCompleted (данные). Сам статус в SharedValue не записывается.
   useEffect(() => {
     statusProgress.value = withSpring(isCompleted ? 1 : 0, STATUS_SPRING);

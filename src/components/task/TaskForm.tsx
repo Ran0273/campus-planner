@@ -23,12 +23,16 @@ import AppInput from '../ui/AppInput';
 import AppText from '../ui/AppText';
 import Card from '../ui/Card';
 import ChipGroup from '../ui/ChipGroup';
+import ErrorBanner from '../ui/ErrorBanner';
 
 interface TaskFormProps {
   initialValues?: TaskFormValues;
   submitLabel: string;
   onSubmit: (input: CreateTaskInput) => void;
   onValuesChange?: (values: TaskFormValues) => void; // для черновика
+  // ЛР 7: пока идёт запрос на сервер, кнопка заблокирована и показывает «Сохранение…».
+  isSubmitting?: boolean;
+  submitError?: string | null; // ошибка сервера (400, 500, нет сети) — плашка над кнопкой
 }
 
 const EMPTY_VALUES: TaskFormValues = { title: '', subject: '', priority: 'medium', dueDate: '' };
@@ -48,6 +52,8 @@ export default function TaskForm({
   submitLabel,
   onSubmit,
   onValuesChange,
+  isSubmitting = false,
+  submitError = null,
 }: TaskFormProps) {
   const [values, setValues] = useState<TaskFormValues>(initialValues);
   const [errors, setErrors] = useState<TaskFormErrors>({});
@@ -61,6 +67,7 @@ export default function TaskForm({
   }
 
   function handleSubmit() {
+    if (isSubmitting) return; // ЛР 7: повторная отправка, пока идёт запрос, невозможна
     // Проверка — в чистой функции. Форма только показывает её результат.
     const nextErrors = validateTaskForm(values);
     if (hasErrors(nextErrors)) {
@@ -124,7 +131,15 @@ export default function TaskForm({
         ))}
       </View>
 
-      <AppButton title={submitLabel} onPress={handleSubmit} style={styles.submit} />
+      {submitError && <ErrorBanner message={submitError} />}
+
+      {/* loading — спиннер в кнопке, и она не нажимается (защита от двойного POST). */}
+      <AppButton
+        title={isSubmitting ? 'Сохранение…' : submitLabel}
+        onPress={handleSubmit}
+        loading={isSubmitting}
+        style={styles.submit}
+      />
     </Card>
   );
 }

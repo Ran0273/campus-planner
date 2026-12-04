@@ -6,6 +6,10 @@
 // - новые поля createdAt (когда создана) и dueDate (необязательный срок);
 // - отдельные типы для создания и изменения задачи;
 // - типы фильтра, сортировки и статистики, чтобы не писать их «на месте».
+//
+// ЛР 7: задачи приходят с сервера, поэтому модель точно совпадает с JSON учебного
+// API (API.md, раздел 3): dueDate всегда есть (string | null), добавился updatedAt,
+// появились типы ответов сервера и параметров списка.
 
 // Union-типы: переменная может принять только одно из перечисленных значений.
 export type TaskStatus = 'active' | 'completed';
@@ -17,20 +21,41 @@ export interface Task {
   subject: string;
   priority: TaskPriority;
   status: TaskStatus;
-  createdAt: string; // ISO-строка, например 2026-11-07T10:00:00.000Z
-  dueDate?: string; // ? — поле может отсутствовать; срок в формате ГГГГ-ММ-ДД
+  // ЛР 7: в ответе сервера поле есть всегда. null — «срока нет» (было dueDate?: string).
+  dueDate: string | null; // 'ГГГГ-ММ-ДД' или null
+  createdAt: string; // ISO-строка в UTC, например 2026-11-07T10:00:00.000Z; ставит сервер
+  updatedAt: string; // ЛР 7: время последнего изменения; ставит сервер
 }
 
-// Данные для создания: всё, кроме полей, которые назначает само приложение.
-// Omit «вычитает» поля из типа Task. Итог: { title; subject; priority; dueDate? }.
-export type CreateTaskInput = Omit<Task, 'id' | 'createdAt' | 'status'>;
-
-// Данные для изменения: любые поля создания + статус.
-// Partial<T> делает ВСЕ поля T необязательными — можно передать только то, что меняется.
-// & (пересечение) — «и то, и другое»: объединяет два типа в один.
-export type UpdateTaskInput = Partial<CreateTaskInput> & {
+// Тело POST /tasks — точный тип из API.md. Прежний Omit<Task, 'id' | 'createdAt' | 'status'>
+// после появления updatedAt требовал бы лишнее служебное поле, поэтому описан явно.
+// status? и dueDate? — необязательные: сервер подставит 'active' и null.
+export interface CreateTaskInput {
+  title: string;
+  subject: string;
+  priority: TaskPriority;
   status?: TaskStatus;
-};
+  dueDate?: string | null;
+}
+
+// Тело PATCH /tasks/:id: любое подмножество полей создания.
+// Partial<T> делает ВСЕ поля T необязательными — передаём только то, что меняется.
+export type UpdateTaskInput = Partial<CreateTaskInput>;
+
+// ЛР 7, доп. задание: параметры GET /tasks (?status=active&q=...).
+export interface TaskListParams {
+  status?: TaskStatus;
+  q?: string;
+}
+
+// Ответы сервера: список лежит в items, одна задача — в item (а не в корне ответа).
+export interface TaskListResponse {
+  items: Task[];
+}
+
+export interface TaskResponse {
+  item: Task;
+}
 
 // Значения формы. Pick «выбирает» нужные поля из Task (противоположность Omit).
 // Срок в форме — всегда строка (у поля ввода не бывает «нет значения»):

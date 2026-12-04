@@ -37,6 +37,8 @@ export default function TaskDetailsCard({ task }: { task: Task }) {
         </AppText>
       )}
       <InfoRow label="Создана" value={formatDateTime(task.createdAt)} />
+      {/* ЛР 7: время последнего изменения ставит сервер. */}
+      <InfoRow label="Изменена" value={formatDateTime(task.updatedAt)} />
     </Card>
   );
 }

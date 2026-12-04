@@ -14,12 +14,15 @@
 // Точка входа — "main": "expo-router/entry" в package.json: роутер сам находит
 // папку app/ и этот файл.
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider as NavigationThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { queryClient } from '../src/api/queryClient';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { TasksProvider } from '../src/context/TasksContext';
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
@@ -31,20 +34,37 @@ import { createNavigationTheme } from '../src/theme/navigationTheme';
 //
 // ЛР 5: GestureHandlerRootView — корневой контейнер жестов; самый внешний,
 // style={{ flex: 1 }} — иначе высота будет нулевой.
+//
+// ЛР 7: QueryClientProvider раздаёт всем экранам кэш TanStack Query. queryClient создан
+// один раз в src/api/queryClient.ts (не здесь, внутри функции, — иначе кэш создавался
+// бы заново на каждом рендере). Провайдер стоит выше AuthProvider: при входе и выходе
+// AuthProvider очищает кэш, а для этого должен находиться внутри него.
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <ThemeProvider>
-          <AuthProvider>
-            <TasksProvider>
-              <RootNavigator />
-            </TasksProvider>
-          </AuthProvider>
-        </ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <AuthProvider>
+              <SessionTasksProvider>
+                <RootNavigator />
+              </SessionTasksProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+// ЛР 7: UI-состояние списка (фильтр, поиск, сортировка) принадлежит сессии.
+// key — «паспорт» компонента для React: когда key меняется, React удаляет старый
+// компонент со всем его состоянием и создаёт новый. Сменился пользователь
+// (вход, выход) — TasksProvider начинает с чистого листа, и новый пользователь
+// не получает фильтр предыдущего.
+function SessionTasksProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  return <TasksProvider key={user?.id ?? 'guest'}>{children}</TasksProvider>;
 }
 
 // Отдельный компонент: useTheme() и useAuth() работают только ВНУТРИ провайдеров.

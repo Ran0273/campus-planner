@@ -58,7 +58,7 @@ export default function SwipeableTaskCard({
 }: SwipeableTaskCardProps) {
   const { colors } = useTheme();
   // Смещение карточки по горизонтали. 0 — на месте, >0 — вправо, <0 — влево.
-  // Это положение на экране, а не данные: статус задачи по-прежнему в useTasks().
+  // Это положение на экране, а не данные: статус задачи — в данных задачи (с ЛР 7 — с сервера).
   const translateX = useSharedValue(0);
   const isCompleted = task.status === 'completed';
   // Сохраняем id в константу: в worklet передаётся простое значение, а не весь объект task.

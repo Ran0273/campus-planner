@@ -82,3 +82,44 @@ export async function authorizedFetch(path: string, token: string, init: Request
   headers.set('Authorization', `Bearer ${token}`); // «Bearer» и пробел — точный формат из API.md
   return apiFetch(path, { ...init, headers });
 }
+
+// ---------------------------------------------------------------------------
+// ЛР 7, пункт 1: помощник для защищённых запросов с JSON.
+
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+interface RequestOptions {
+  method?: HttpMethod; // ? — по умолчанию GET
+  body?: unknown; // объект, который уйдёт на сервер как JSON
+}
+
+// Общая часть: токен → заголовок Authorization (через authorizedFetch),
+// тело → JSON, проверка response.ok. При ошибке — ApiError с HTTP-статусом.
+// Выход из сессии здесь НЕ делается: это решает тот, кто вызвал (только при 401).
+async function sendAuthorized(path: string, token: string, options: RequestOptions): Promise<Response> {
+  const hasBody = options.body !== undefined;
+  const response = await authorizedFetch(path, token, {
+    method: options.method ?? 'GET',
+    // Content-Type нужен только запросам с телом (POST, PATCH) — требование API.
+    headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
+    body: hasBody ? JSON.stringify(options.body) : undefined,
+  });
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorMessage(response));
+  }
+  return response;
+}
+
+// Запрос, в ответе которого JSON (код 200). <T> — generic, «тип-параметр»:
+// вызывающий код говорит, какой ответ ждёт: apiRequest<TaskListResponse>(...).
+export async function apiRequest<T>(path: string, token: string, options: RequestOptions = {}): Promise<T> {
+  const response = await sendAuthorized(path, token, options);
+  // as T — доверяем контракту API.md: форму ответа здесь не перепроверяем.
+  return (await response.json()) as T;
+}
+
+// Запрос без тела в ответе (DELETE → 204 No Content). response.json() тут вызывать
+// нельзя: тела нет, и разбор JSON упал бы с ошибкой.
+export async function apiRequestNoContent(path: string, token: string, options: RequestOptions = {}): Promise<void> {
+  await sendAuthorized(path, token, options);
+}
