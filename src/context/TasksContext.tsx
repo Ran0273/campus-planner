@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useState } from 'react';
+import { createContext, ReactNode, useCallback, useState } from 'react';
 
 import { INITIAL_TASKS } from '../data/initialTasks';
 import { CreateTaskInput, Task, UpdateTaskInput } from '../types/task';
@@ -11,12 +11,15 @@ export interface TasksContextValue {
   removeTask: (id: string) => void;
   toggleTaskStatus: (id: string) => void;
   getTaskById: (id: string) => Task | undefined;
+  lastCreatedId: string | null;
+  clearLastCreatedId: () => void;
 }
 
 export const TasksContext = createContext<TasksContextValue | null>(null);
 
 export function TasksProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>(INITIAL_TASKS);
+  const [lastCreatedId, setLastCreatedId] = useState<string | null>(null);
 
   function createTask(input: CreateTaskInput): Task {
     const task: Task = {
@@ -26,8 +29,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setTasks((prev) => [task, ...prev]);
+    setLastCreatedId(task.id);
     return task;
   }
+
+  const clearLastCreatedId = useCallback(() => setLastCreatedId(null), []);
 
   function updateTask(id: string, input: UpdateTaskInput) {
     setTasks((prev) => prev.map((task) => (task.id === id ? { ...task, ...input } : task)));
@@ -54,6 +60,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     removeTask,
     toggleTaskStatus,
     getTaskById,
+    lastCreatedId,
+    clearLastCreatedId,
   };
 
   return <TasksContext.Provider value={value}>{children}</TasksContext.Provider>;

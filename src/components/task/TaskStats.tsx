@@ -2,10 +2,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { spacing } from '../../theme/spacing';
 import { TaskCounts } from '../../types/task';
+import { getCompletionRatio } from '../../utils/task';
 import AppText from '../ui/AppText';
 import Card from '../ui/Card';
+import ProgressBar from '../ui/ProgressBar';
 
 export default function TaskStats({ counts }: { counts: TaskCounts }) {
+  const ratio = getCompletionRatio(counts);
   const items = [
     { label: 'Всего', value: counts.total },
     { label: 'Активные', value: counts.active },
@@ -24,6 +27,15 @@ export default function TaskStats({ counts }: { counts: TaskCounts }) {
           </View>
         ))}
       </View>
+      <View style={styles.progress}>
+        <View style={styles.progressLabel}>
+          <AppText variant="label">Прогресс</AppText>
+          <AppText variant="label" tone="secondary">
+            {Math.round(ratio * 100)}%
+          </AppText>
+        </View>
+        <ProgressBar progress={ratio} />
+      </View>
     </Card>
   );
 }
@@ -39,5 +51,12 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     alignItems: 'center',
+  },
+  progress: {
+    gap: spacing.xs + 2,
+  },
+  progressLabel: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
 });

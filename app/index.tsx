@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
 import TaskCard from '../src/components/task/TaskCard';
 import TaskListHeader from '../src/components/task/TaskListHeader';
@@ -15,7 +16,7 @@ import { TaskSortMode, TaskStatusFilter } from '../src/types/task';
 import { countTasks, selectVisibleTasks } from '../src/utils/task';
 
 export default function TaskListScreen() {
-  const { tasks, toggleTaskStatus, removeTask } = useTasks();
+  const { tasks, toggleTaskStatus, removeTask, lastCreatedId, clearLastCreatedId } = useTasks();
   const { colors } = useTheme();
 
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
@@ -51,18 +52,27 @@ export default function TaskListScreen() {
           ),
         }}
       />
-      <FlatList
+      <Animated.FlatList
         data={visibleTasks}
         keyExtractor={(task) => task.id}
+        itemLayoutAnimation={LinearTransition.duration(250)}
         renderItem={({ item }) => (
-          <TaskCard
-            task={item}
-            onPress={(id) => router.push(routes.taskDetails(id))}
-            onToggle={toggleTaskStatus}
-            onDelete={removeTask}
-          />
+          <Animated.View
+            entering={FadeInDown.duration(300)}
+            exiting={FadeOutLeft.duration(250)}
+            style={styles.item}
+          >
+            <TaskCard
+              task={item}
+              onOpen={(id) => router.push(routes.taskDetails(id))}
+              onEdit={(id) => router.push(routes.editTask(id))}
+              onToggle={toggleTaskStatus}
+              onDelete={removeTask}
+              isHighlighted={item.id === lastCreatedId}
+              onHighlightEnd={clearLastCreatedId}
+            />
+          </Animated.View>
         )}
-        ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
@@ -101,19 +111,15 @@ export default function TaskListScreen() {
   );
 }
 
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
 const styles = StyleSheet.create({
-  separator: {
-    height: spacing.sm + 2,
-  },
   headerButton: {
     paddingHorizontal: spacing.sm,
   },
   listContent: {
     padding: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  item: {
+    marginBottom: spacing.sm + 2,
   },
 });

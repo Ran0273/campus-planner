@@ -59,6 +59,15 @@ export function isOverdue(task: Pick<Task, 'dueDate' | 'status'>, today: Date = 
   return task.dueDate < toDateKey(today);
 }
 
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+export function getCompletionRatio(counts: TaskCounts): number {
+  if (counts.total === 0) return 0;
+  return clamp(counts.completed / counts.total, 0, 1);
+}
+
 export function getNextStatus(status: TaskStatus): TaskStatus {
   return status === 'active' ? 'completed' : 'active';
 }
