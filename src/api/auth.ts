@@ -1,5 +1,5 @@
 import { LoginInput, LoginResponse, User } from '../types/auth';
-import { ApiError, apiFetch, authorizedFetch, readErrorMessage } from './client';
+import { ApiError, apiFetch, authorizedFetch, getStatusMessage } from './client';
 
 function isUser(value: unknown): value is User {
   if (typeof value !== 'object' || value === null) return false;
@@ -21,7 +21,7 @@ export async function signIn(credentials: LoginInput): Promise<LoginResponse> {
   });
 
   if (!response.ok) {
-    const message = response.status === 401 ? 'Неверный логин или пароль.' : await readErrorMessage(response);
+    const message = response.status === 401 ? 'Неверный логин или пароль.' : getStatusMessage(response.status);
     throw new ApiError(response.status, message);
   }
 
@@ -35,7 +35,7 @@ export async function signIn(credentials: LoginInput): Promise<LoginResponse> {
 export async function getCurrentUser(token: string): Promise<User> {
   const response = await authorizedFetch('/auth/me', token);
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response));
+    throw new ApiError(response.status, getStatusMessage(response.status));
   }
   const body: unknown = await response.json();
   const user = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).user : null;

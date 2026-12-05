@@ -19,6 +19,7 @@ export default function AppLayout() {
       <Stack.Screen name="task/[id]" options={{ title: 'Задача' }} />
       <Stack.Screen name="task/edit/[id]" options={{ title: 'Редактирование' }} />
       <Stack.Screen name="settings" options={{ title: 'Настройки' }} />
+      <Stack.Screen name="deadlines" options={{ title: 'Дедлайны' }} />
     </Stack>
   );
 }

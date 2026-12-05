@@ -22,7 +22,7 @@ function byNewest(a: Task, b: Task): number {
   return b.createdAt.localeCompare(a.createdAt);
 }
 
-export function sortByPriority(tasks: Task[]): Task[] {
+export function sortByPriority<T extends Task>(tasks: T[]): T[] {
   return [...tasks].sort(
     (a, b) => PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority] || byNewest(a, b),
   );

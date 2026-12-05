@@ -4,6 +4,7 @@ export const routes = {
   list: '/',
   newTask: '/task/new',
   settings: '/settings',
+  deadlines: '/deadlines',
   taskDetails: (id: string) => ({ pathname: '/task/[id]', params: { id } }) as const,
   editTask: (id: string) => ({ pathname: '/task/edit/[id]', params: { id } }) as const,
 } as const;

@@ -15,26 +15,19 @@ export function isUnauthorizedError(error: unknown): boolean {
 }
 
 export function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
+  if (error instanceof ApiError && error.message) return error.message;
   return 'Что-то пошло не так. Попробуйте ещё раз.';
 }
 
 const STATUS_MESSAGES: Record<number, string> = {
   400: 'Сервер не принял данные. Проверьте введённые значения.',
-  401: 'Требуется авторизация.',
-  404: 'Запись не найдена.',
-  500: 'Внутренняя ошибка сервера. Попробуйте позже.',
+  401: 'Сессия завершена. Войдите снова.',
+  404: 'Запись не найдена. Возможно, её уже удалили.',
+  500: 'Сервер временно не отвечает. Попробуйте позже.',
 };
 
-export async function readErrorMessage(response: Response): Promise<string> {
-  try {
-    const body: unknown = await response.json();
-    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
-      return body.error;
-    }
-  } catch {
-  }
-  return STATUS_MESSAGES[response.status] ?? `Ошибка сервера (код ${response.status}).`;
+export function getStatusMessage(status: number): string {
+  return STATUS_MESSAGES[status] ?? 'Не удалось выполнить запрос. Попробуйте позже.';
 }
 
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
@@ -69,7 +62,7 @@ async function sendAuthorized(path: string, token: string, options: RequestOptio
     body: hasBody ? JSON.stringify(options.body) : undefined,
   });
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response));
+    throw new ApiError(response.status, getStatusMessage(response.status));
   }
   return response;
 }

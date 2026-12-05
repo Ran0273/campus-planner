@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 import { getCurrentUser, signIn as signInRequest } from '../api/auth';
-import { getErrorMessage, isUnauthorizedError } from '../api/client';
+import { ApiError, getErrorMessage, isUnauthorizedError } from '../api/client';
+import { clearDraft } from '../storage/draftStorage';
 import { LoginInput, User } from '../types/auth';
 import { readToken, removeToken, saveToken } from './authStorage';
 
@@ -33,6 +34,7 @@ async function restoreStoredSession(): Promise<RestoreResult> {
   } catch (error) {
     if (isUnauthorizedError(error)) {
       await removeToken();
+      await clearDraft();
       return { kind: 'invalid-token' };
     }
     return { kind: 'failed', message: getErrorMessage(error) };
@@ -86,13 +88,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await removeToken();
+    await clearDraft();
     setAccessToken(null);
     setUser(null);
     queryClient.clear();
   }, [queryClient]);
 
   const checkSession = useCallback(async (): Promise<User> => {
-    if (!accessToken) throw new Error('Нет активной сессии.');
+    if (!accessToken) throw new ApiError(401, 'Нет активной сессии.');
     try {
       const currentUser = await getCurrentUser(accessToken);
       setUser(currentUser);

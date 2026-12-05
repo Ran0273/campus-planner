@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
 import { getErrorMessage } from '../../src/api/client';
+import DeadlineSummary from '../../src/components/task/DeadlineSummary';
 import SwipeableTaskCard from '../../src/components/task/SwipeableTaskCard';
 import TaskCard from '../../src/components/task/TaskCard';
 import TaskListHeader from '../../src/components/task/TaskListHeader';
@@ -108,15 +109,26 @@ export default function TaskListScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable
-              onPress={() => router.push(routes.settings)}
-              hitSlop={8}
-              style={styles.headerButton}
-              accessibilityRole="button"
-              accessibilityLabel="Настройки"
-            >
-              <Ionicons name="settings-outline" size={22} color={colors.text} />
-            </Pressable>
+            <View style={styles.headerButtons}>
+              <Pressable
+                onPress={() => router.push(routes.deadlines)}
+                hitSlop={8}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel="Дедлайны"
+              >
+                <Ionicons name="calendar-outline" size={22} color={colors.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push(routes.settings)}
+                hitSlop={8}
+                style={styles.headerButton}
+                accessibilityRole="button"
+                accessibilityLabel="Настройки"
+              >
+                <Ionicons name="settings-outline" size={22} color={colors.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -155,6 +167,10 @@ export default function TaskListScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
+            <DeadlineSummary
+              tasks={allTasksQuery.data ?? []}
+              onPress={() => router.push(routes.deadlines)}
+            />
             <TaskListHeader
               counts={counts}
               searchQuery={ui.searchQuery}
@@ -186,6 +202,9 @@ export default function TaskListScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerButtons: {
+    flexDirection: 'row',
+  },
   headerButton: {
     paddingHorizontal: spacing.sm,
   },
