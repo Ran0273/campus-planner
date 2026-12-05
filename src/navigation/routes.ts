@@ -10,6 +10,7 @@ export const routes = {
   list: '/',
   newTask: '/task/new',
   settings: '/settings',
+  deadlines: '/deadlines', // ЛР 8: собственная функция
   // Функции: принимают id и возвращают объект маршрута. В маршрут — только id.
   // as const — «это точное значение, не расширяй тип»: pathname будет типа
   // '/task/[id]', а не просто string. Так Expo Router проверит адрес по типам.

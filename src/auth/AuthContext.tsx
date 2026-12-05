@@ -11,13 +11,18 @@
 // ЛР 7: при входе и выходе очищается кэш TanStack Query, чтобы задачи прошлого
 // пользователя не мелькнули у следующего. Выход при 401 от запросов задач делает
 // useAuthorizedRequest — он вызывает тот же signOut.
+//
+// ЛР 8 (функциональная ревизия): при выходе удаляется и черновик формы создания.
+// Он лежит в AsyncStorage и до ЛР 8 доставался следующему пользователю на том же
+// устройстве — чужие данные в чужой сессии.
 
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
 // signIn as signInRequest — переименование при импорте: имя signIn занято функцией контекста ниже.
 import { getCurrentUser, signIn as signInRequest } from '../api/auth';
-import { getErrorMessage, isUnauthorizedError } from '../api/client';
+import { ApiError, getErrorMessage, isUnauthorizedError } from '../api/client';
+import { clearDraft } from '../storage/draftStorage';
 import { LoginInput, User } from '../types/auth';
 import { readToken, removeToken, saveToken } from './authStorage';
 
@@ -56,6 +61,7 @@ async function restoreStoredSession(): Promise<RestoreResult> {
   } catch (error) {
     if (isUnauthorizedError(error)) {
       await removeToken(); // 401: токен недействителен — удаляем
+      await clearDraft(); // ЛР 8: сессия кончилась — черновик тоже не нужен
       return { kind: 'invalid-token' };
     }
     // Нет сети или сервер упал: токен, возможно, ещё рабочий — НЕ удаляем,
@@ -123,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Пункт 5: выход.
   const signOut = useCallback(async () => {
     await removeToken(); // 1. удалить токен из SecureStore
+    await clearDraft(); // ЛР 8: и черновик формы — следующему пользователю он чужой
     setAccessToken(null); // 2. очистить состояние
     setUser(null);
     queryClient.clear(); // 3. ЛР 7: очистить кэш TanStack Query (задачи пользователя)
@@ -131,7 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Доп. задание: «Проверить сессию» в настройках.
   const checkSession = useCallback(async (): Promise<User> => {
-    if (!accessToken) throw new Error('Нет активной сессии.');
+    // ЛР 8: ApiError, а не Error — getErrorMessage показывает текст только у ApiError.
+    if (!accessToken) throw new ApiError(401, 'Нет активной сессии.');
     try {
       const currentUser = await getCurrentUser(accessToken);
       setUser(currentUser); // заодно обновляем данные пользователя

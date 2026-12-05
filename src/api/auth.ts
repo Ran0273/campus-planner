@@ -3,7 +3,7 @@
 // Пароль и токен нигде не выводятся в консоль (console.log) — требование задания.
 
 import { LoginInput, LoginResponse, User } from '../types/auth';
-import { ApiError, apiFetch, authorizedFetch, readErrorMessage } from './client';
+import { ApiError, apiFetch, authorizedFetch, getStatusMessage } from './client';
 
 // Проверка формы ответа. Данные с сервера — «чужие»: response.json() возвращает
 // что угодно, и тип LoginResponse этого не гарантирует. Функция `value is User` —
@@ -32,7 +32,8 @@ export async function signIn(credentials: LoginInput): Promise<LoginResponse> {
   // response.ok — true для статусов 200–299. Иначе формируем понятную ошибку.
   if (!response.ok) {
     // 401 при входе — неверные логин или пароль, а не «истёкшая сессия».
-    const message = response.status === 401 ? 'Неверный логин или пароль.' : await readErrorMessage(response);
+    // ЛР 8: остальные ошибки — понятным текстом по статусу (getStatusMessage).
+    const message = response.status === 401 ? 'Неверный логин или пароль.' : getStatusMessage(response.status);
     throw new ApiError(response.status, message);
   }
 
@@ -47,7 +48,7 @@ export async function signIn(credentials: LoginInput): Promise<LoginResponse> {
 export async function getCurrentUser(token: string): Promise<User> {
   const response = await authorizedFetch('/auth/me', token);
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response));
+    throw new ApiError(response.status, getStatusMessage(response.status));
   }
   const body: unknown = await response.json();
   // Пользователь лежит в поле user (UserResponse), а не в корне ответа.

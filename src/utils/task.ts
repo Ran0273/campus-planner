@@ -43,7 +43,10 @@ function byNewest(a: Task, b: Task): number {
 // [...tasks] — копия массива: sort меняет массив на месте, а исходный трогать нельзя.
 // a - b || byNewest(a, b): если разница весов 0 (равный приоритет), 0 — «ложь»,
 // и || берёт второе сравнение.
-export function sortByPriority(tasks: Task[]): Task[] {
+// ЛР 8: <T extends Task> — generic: «любой тип, у которого есть все поля Task».
+// Функция возвращает тот же тип, что получила. Экрану дедлайнов это важно:
+// он передаёт DeadlineTask (срок точно есть) и получает обратно DeadlineTask, а не Task.
+export function sortByPriority<T extends Task>(tasks: T[]): T[] {
   return [...tasks].sort(
     (a, b) => PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority] || byNewest(a, b),
   );

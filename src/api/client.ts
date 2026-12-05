@@ -30,32 +30,30 @@ export function isUnauthorizedError(error: unknown): boolean {
 }
 
 // Текст ошибки для интерфейса. В catch приходит unknown — что угодно, поэтому проверяем.
+// ЛР 8: показываем текст только нашей ApiError — его мы пишем сами и он понятен человеку.
+// У любой другой ошибки (например, SyntaxError при разборе JSON) текст технический
+// и по-английски: вместо него — общая фраза.
 export function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
+  if (error instanceof ApiError && error.message) return error.message;
   return 'Что-то пошло не так. Попробуйте ещё раз.';
 }
 
-// Запасные тексты, если сервер не прислал свой.
+// ЛР 8 (пункт 3, «пользовательские тексты не содержат технических сообщений сервера»).
+// До ЛР 8 здесь была функция readErrorMessage: она показывала пользователю поле error
+// из ответа как есть. А там тексты для разработчика: «Поле title должно быть строкой.»,
+// «Некорректный токен.», «Параметр q должен занимать не более 48 байт в UTF-8.».
+// Теперь текст выбирается только по HTTP-статусу. API.md советует то же самое:
+// «логику клиента стройте по HTTP-статусу; error содержит пояснение».
 const STATUS_MESSAGES: Record<number, string> = {
   400: 'Сервер не принял данные. Проверьте введённые значения.',
-  401: 'Требуется авторизация.',
-  404: 'Запись не найдена.',
-  500: 'Внутренняя ошибка сервера. Попробуйте позже.',
+  401: 'Сессия завершена. Войдите снова.',
+  404: 'Запись не найдена. Возможно, её уже удалили.',
+  500: 'Сервер временно не отвечает. Попробуйте позже.',
 };
 
-// Текст ошибки из тела ответа { error: '...' }, а если его нет — по статусу.
-export async function readErrorMessage(response: Response): Promise<string> {
-  try {
-    const body: unknown = await response.json();
-    // 'error' in body — есть ли у объекта такое поле. После проверок TypeScript знает,
-    // что body.error — строка.
-    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
-      return body.error;
-    }
-  } catch {
-    // Тело не JSON (например, ответ прокси) — берём текст по статусу ниже.
-  }
-  return STATUS_MESSAGES[response.status] ?? `Ошибка сервера (код ${response.status}).`;
+// Понятный текст по статусу ответа; для редких статусов — общая фраза.
+export function getStatusMessage(status: number): string {
+  return STATUS_MESSAGES[status] ?? 'Не удалось выполнить запрос. Попробуйте позже.';
 }
 
 // Базовый запрос: адрес сервера + путь, обработка отсутствия сети.
@@ -105,7 +103,7 @@ async function sendAuthorized(path: string, token: string, options: RequestOptio
     body: hasBody ? JSON.stringify(options.body) : undefined,
   });
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorMessage(response));
+    throw new ApiError(response.status, getStatusMessage(response.status));
   }
   return response;
 }
