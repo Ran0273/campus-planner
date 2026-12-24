@@ -32,7 +32,9 @@
 // ЛР 8 (собственная функция «Дедлайны»):
 // - в шапке навигатора — кнопка-календарь, ведёт на экран /deadlines;
 // - над списком — плашка DeadlineSummary («Просрочено: 1 · Сегодня: 2»), если есть
-//   срочные задачи. Считается по allTasksQuery — по всем задачам, без фильтра.
+//   срочные задачи. Считается по allTasksQuery — по всем задачам, без фильтра;
+// - ошибки действий (смена статуса, удаление) — плашкой над списком, вне прокрутки:
+//   раньше неудачная смена статуса свайпом или чекбоксом никак не показывалась.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack } from 'expo-router';
@@ -74,7 +76,8 @@ export default function TaskListScreen() {
   // При фильтре «Все» оба хука используют один и тот же ключ, и запрос уходит один.
   const allTasksQuery = useTasksQuery({});
 
-  const { toggleTaskStatus } = useToggleTaskStatus();
+  // Мутация целиком, а не только функция: нужны ещё error и reset (плашка ошибки ниже).
+  const toggle = useToggleTaskStatus();
   // Удаление с подтверждением и кнопкой «Отменить» (ЛР 5), теперь через DELETE.
   const undoable = useUndoableDelete();
   // true, пока пользователь тянет список вниз (pull-to-refresh) и идёт обновление.
@@ -98,7 +101,7 @@ export default function TaskListScreen() {
   }
   function handleToggle(id: string) {
     const task = findTask(id);
-    if (task) toggleTaskStatus(task);
+    if (task) toggle.toggleTaskStatus(task);
   }
   function handleDelete(id: string) {
     const task = findTask(id);
@@ -162,6 +165,10 @@ export default function TaskListScreen() {
   // а показываем плашку над ним.
   const backgroundError = tasksQuery.isError && tasksQuery.data ? getErrorMessage(tasksQuery.error) : null;
 
+  // Ошибка действия с карточкой. Статус: toggle.error хранит сама мутация, следующая
+  // попытка или reset() его очищают. Удаление и «Отменить»: текст готовит useUndoableDelete.
+  const toggleError = toggle.error ? `Не удалось изменить статус: ${getErrorMessage(toggle.error)}` : null;
+
   return (
     // padded={false}: отступы задаёт сам список (contentContainerStyle).
     <Screen padded={false}>
@@ -192,6 +199,14 @@ export default function TaskListScreen() {
           ),
         }}
       />
+      {/* Ошибки действий — НАД списком, а не в его шапке: шапка прокручивается вместе с
+          карточками, и после свайпа внизу длинного списка плашку было бы не видно. */}
+      {(toggleError || undoable.error) && (
+        <View style={styles.actionErrors}>
+          {toggleError && <ErrorBanner message={toggleError} onDismiss={toggle.reset} />}
+          {undoable.error && <ErrorBanner message={undoable.error} onDismiss={undoable.clearError} />}
+        </View>
+      )}
       {/* Animated.FlatList — тот же FlatList, но умеет анимировать раскладку элементов.
           LinearTransition: когда карточка исчезает, остальные плавно занимают её место. */}
       <Animated.FlatList
@@ -236,7 +251,7 @@ export default function TaskListScreen() {
           />
         }
         // Вся шапка — один компонент. Экран передаёт ему значения и функции.
-        // Под ней — плашки ошибок (ЛР 7), когда список уже показан.
+        // Под ней — плашка ошибки обновления (ЛР 7), когда список уже показан.
         ListHeaderComponent={
           <View style={styles.header}>
             {/* ЛР 8: срочные задачи — по всем задачам, а не по текущему фильтру. */}
@@ -257,7 +272,6 @@ export default function TaskListScreen() {
             {backgroundError && (
               <ErrorBanner message={backgroundError} onRetry={() => void tasksQuery.refetch()} />
             )}
-            {undoable.error && <ErrorBanner message={undoable.error} onDismiss={undoable.clearError} />}
           </View>
         }
         // Загрузка, ошибка или одно из двух пустых состояний (renderEmpty выше).
@@ -284,6 +298,11 @@ const styles = StyleSheet.create({
   },
   headerButton: {
     paddingHorizontal: spacing.sm,
+  },
+  actionErrors: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
   },
   listContent: {
     padding: spacing.md,
