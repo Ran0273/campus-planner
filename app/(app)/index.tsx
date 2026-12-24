@@ -32,7 +32,7 @@ export default function TaskListScreen() {
   const tasksQuery = useTasksQuery({ status: statusParam });
   const allTasksQuery = useTasksQuery({});
 
-  const { toggleTaskStatus } = useToggleTaskStatus();
+  const toggle = useToggleTaskStatus();
   const undoable = useUndoableDelete();
   const [isManualRefresh, setIsManualRefresh] = useState(false);
 
@@ -49,7 +49,7 @@ export default function TaskListScreen() {
   }
   function handleToggle(id: string) {
     const task = findTask(id);
-    if (task) toggleTaskStatus(task);
+    if (task) toggle.toggleTaskStatus(task);
   }
   function handleDelete(id: string) {
     const task = findTask(id);
@@ -104,6 +104,8 @@ export default function TaskListScreen() {
 
   const backgroundError = tasksQuery.isError && tasksQuery.data ? getErrorMessage(tasksQuery.error) : null;
 
+  const toggleError = toggle.error ? `Не удалось изменить статус: ${getErrorMessage(toggle.error)}` : null;
+
   return (
     <Screen padded={false}>
       <Stack.Screen
@@ -132,6 +134,12 @@ export default function TaskListScreen() {
           ),
         }}
       />
+      {(toggleError || undoable.error) && (
+        <View style={styles.actionErrors}>
+          {toggleError && <ErrorBanner message={toggleError} onDismiss={toggle.reset} />}
+          {undoable.error && <ErrorBanner message={undoable.error} onDismiss={undoable.clearError} />}
+        </View>
+      )}
       <Animated.FlatList
         data={visibleTasks}
         keyExtractor={(task) => task.id}
@@ -184,7 +192,6 @@ export default function TaskListScreen() {
             {backgroundError && (
               <ErrorBanner message={backgroundError} onRetry={() => void tasksQuery.refetch()} />
             )}
-            {undoable.error && <ErrorBanner message={undoable.error} onDismiss={undoable.clearError} />}
           </View>
         }
         ListEmptyComponent={renderEmpty()}
@@ -207,6 +214,11 @@ const styles = StyleSheet.create({
   },
   headerButton: {
     paddingHorizontal: spacing.sm,
+  },
+  actionErrors: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
   },
   listContent: {
     padding: spacing.md,
