@@ -103,15 +103,20 @@ EXPO_PUBLIC_API_URL=https://campus-api.mkseva.workers.dev
 
 ## Сборка для Android (дополнительное задание)
 
-Доступ к EAS Build не выдавался, поэтому ниже план сборки, а не готовый файл.
+**Тип сборки:** APK для установки на телефон, EAS Build, профиль `preview`.
+**Дата:** 25.12.2026. **Версия:** 1.0.0 (номер сборки 1).
 
-1. Согласовать с преподавателем профиль сборки, например `preview` с APK для установки на телефон.
-2. Войти в Expo: `npx eas-cli login`.
-3. Создать `eas.json`: `npx eas-cli build:configure`. Указать в профиле `"android": { "buildType": "apk" }`
-   и `"env": { "EXPO_PUBLIC_API_URL": "<адрес API>" }`, потому что файл `.env` в облачную сборку
-   не попадает.
-4. Указать `android.package` в `app.json`, например `com.student.campusplanner`.
-5. Собрать: `npx eas-cli build -p android --profile preview`.
-6. Скачать APK по ссылке из консоли, установить на телефон или эмулятор и пройти основные сценарии.
+Что настроено в проекте:
 
-Тип сборки и дата: _заполнить после сборки._
+- `eas.json` — профиль `preview`: `"buildType": "apk"` и адрес API в `env`, потому что файл `.env`
+  в облачную сборку не попадает;
+- `app.json` — имя пакета `com.student.campusplanner`, номер сборки `versionCode` и привязка к проекту
+  Expo (`owner`, `extra.eas.projectId`).
+
+Как собрать заново:
+
+1. Войти в Expo: `npx eas-cli login`. Под другим аккаунтом сначала убрать из `app.json` поля `owner` и
+   `extra.eas` и выполнить `npx eas-cli init`.
+2. Увеличить `versionCode` в `app.json`.
+3. Собрать: `npx eas-cli build -p android --profile preview`.
+4. Скачать APK по ссылке из консоли, установить на телефон или эмулятор и пройти основные сценарии.
